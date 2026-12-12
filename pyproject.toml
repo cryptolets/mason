@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mason"
 version = "0.1.0"
-description = "Agent harness for Tessera"
+description = "An Agentic Framework for Cryptographic Hardware Design"
 requires-python = ">=3.9"
 
 [tool.setuptools.packages.find]

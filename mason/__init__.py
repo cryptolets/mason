@@ -1,1 +1,3 @@
-"""Mason: an agent harness for Tessera."""
+"""
+Mason: An Agentic Framework for Cryptographic Hardware Design.
+"""
