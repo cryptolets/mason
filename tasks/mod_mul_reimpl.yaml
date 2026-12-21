@@ -1,0 +1,27 @@
+# Implement the l1 modular multiplier in HLS from the Python reference.
+# Minimize area. Designs within 3% area are equal, and latency breaks the tie.
+kernel: l1_mod_mul
+file_access:
+  policy: [common, impl, hls]
+  read_only: [tessera/reference/field.py]
+agents: [claude_opus_high, codex_high, claude_plan_build_review]
+to: syn
+
+# A fixed sweep: the agent changes the headers, not the parameters
+fixed_params:
+  field: bn254_base
+  bitwidth: 254
+  tech_type: gf12_highperf
+  period: 1.0
+  ii: 1
+  q_type: fixed_q
+  rc_type: fixed_rc
+  mred: mred_mont
+  mul_type: mul_kar
+  base_mul_width: 63
+  kar_base_mul_width: 127
+
+target: [area, latency]
+tie: 3%
+deadline: 300
+metrics_only: false

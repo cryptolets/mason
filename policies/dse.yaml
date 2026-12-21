@@ -1,0 +1,4 @@
+# Design space exploration: the agent edits only the trial sweep.
+# {sweep} is the sweep.yaml that Mason writes into the workspace from var_params.
+read_only: ["{kernel}/kernel.yaml", tessera/docs/sweeps.md]
+read_write: ["{sweep}"]

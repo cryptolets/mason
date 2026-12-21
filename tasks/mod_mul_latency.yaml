@@ -1,0 +1,26 @@
+# Tune the l1 modular multiplier sweep for the lowest latency. Area breaks ties.
+kernel: l1_mod_mul
+file_access:
+  policy: [common, dse]
+agents: [claude_opus_high, codex_high]
+to: syn
+
+# Set by Mason. The agent cannot change them.
+fixed_params:
+  field: bn254_base
+  bitwidth: 254
+  tech_type: gf12_highperf
+  period: 1.0
+  ii: 1
+  q_type: fixed_q
+  rc_type: fixed_rc
+  mred: mred_mont
+
+# The values that the agent can select in sweep.yaml
+var_params:
+  mul_type: [mul_nor, mul_sb, mul_kar]
+  base_mul_width: [32, 63, 127]
+  kar_base_mul_width: [63, 127]
+
+target: [latency, area]
+deadline: 300  # minutes for each trial

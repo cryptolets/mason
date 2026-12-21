@@ -1,5 +1,7 @@
 .venv/
 __pycache__/
 *.egg-info/
-oracles/
 runs/
+tessera_trimmed/
+vendor/
+.env

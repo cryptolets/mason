@@ -1,0 +1,4 @@
+# Implementation tasks: the agent edits the kernel's HLS headers.
+# {kernel} is the task kernel's folder in Tessera.
+read_only: ["{kernel}/kernel.yaml", "{kernel}/README.md"]
+read_write: ["{kernel}/impl/*.h"]

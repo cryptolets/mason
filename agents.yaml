@@ -1,0 +1,18 @@
+# Agents that a task can select by name.
+# An entry is one CLI session, or a sequence of roles that use the same CLI, model and effort.
+# A single session uses prompts/default.md unless the entry sets prompt.
+
+claude_opus_high: {cli: claude, model: claude-opus-5-5, effort: high}
+codex_high:       {cli: codex,  model: "<codex model id>", effort: high}
+scripted:         {cli: scripted}  # no model, for tests
+
+# Roles run one after another in one trial. They share the workspace and the deadline.
+# One next role advances automatically. With more choices, the session selects one or finish.
+claude_plan_build_review:
+  cli: claude
+  model: claude-opus-5-5
+  effort: high
+  roles:
+    - {name: planner,  prompt: prompts/planner.md,  next: [builder]}
+    - {name: builder,  prompt: prompts/builder.md,  next: [reviewer]}
+    - {name: reviewer, prompt: prompts/reviewer.md, next: [builder, finish]}
