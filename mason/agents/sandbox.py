@@ -1,11 +1,24 @@
 """
 The bwrap sandbox of one trial.
 """
+import sys
 from pathlib import Path
-from typing import ContextManager
 
-from mason.const import ROOTS, SANDBOX_HOME, SANDBOX_RO, SANDBOX_WORK
+from mason.agents.cli import Cli
+from mason.const import (PROXY_PORT, ROOT_DIR, ROOTS, SANDBOX_BIN, SANDBOX_HOME, SANDBOX_RO, SANDBOX_RUN,
+                         SANDBOX_WORK, TASK_COPY)
 from mason.models.task import Access
+
+VENV = Path(sys.prefix)  # contains the mason command
+
+# Start the sandbox with only these variables and the auth token of its CLI.
+# Pass them with subprocess env=. Other users can read a command line, but not the environment.
+SANDBOX_ENV = {
+    "HOME": str(SANDBOX_HOME),
+    "PATH": f"{VENV}/bin:/usr/bin",
+    "LANG": "C.UTF-8",
+    "HTTPS_PROXY": f"http://127.0.0.1:{PROXY_PORT}",
+}
 
 # The minimum that programs need to start in an empty sandbox.
 BASE = [
@@ -19,7 +32,7 @@ BASE = [
 
 
 def bwrap_argv(command: list[str], read_only: dict[Path, Path], read_write: dict[Path, Path],
-               env: dict[str, str], cwd: Path, network: bool = False) -> list[str]:
+               cwd: Path, network: bool = False) -> list[str]:
     """
     Return the bwrap command line that runs command in an empty sandbox.
     read_only and read_write map host paths to sandbox paths.
@@ -36,35 +49,32 @@ def bwrap_argv(command: list[str], read_only: dict[Path, Path], read_write: dict
     for dest, flag, src in sorted(mounts):
         args += [flag, str(src), str(dest)]
 
-    # Host variables can contain credentials.
-    args.append("--clearenv")
-    for name, value in env.items():
-        args += ["--setenv", name, value]
-
     return args + ["--chdir", str(cwd), "--"] + command
 
 
-def trial_argv(access: Access, trial_dir: Path, command: list[str]) -> list[str]:
+def trial_argv(access: Access, trial_dir: Path, sockets: Path, cli: Cli, command: list[str]) -> list[str]:
     """
-    Mount workspace/ at /work, tmp/ at /tmp, home/ as HOME and each read_only file at
-    /ro/<Mason path>. The sandbox has no network.
+    Mount workspace/ at /work, tmp/ at /tmp, home/ as HOME, sockets at /run/mason,
+    the CLI in /opt/bin, the task file at /ro/task.yaml and each read_only file at /ro/<Mason path>.
+    Run the result with SANDBOX_ENV as its environment.
     """
+    read_only = {ROOTS[path.parts[0]].joinpath(*path.parts[1:]): SANDBOX_RO / path
+                 for path in access.read_only}
+    read_only[trial_dir.parents[2] / TASK_COPY] = SANDBOX_RO / TASK_COPY
+    read_only[sockets] = SANDBOX_RUN
+    read_only[cli.program] = SANDBOX_BIN / cli.name
+
+    # The mason command contains host paths, so its files keep the same paths in the sandbox.
+    for path in (VENV, ROOT_DIR / "mason"):
+        read_only[path] = path
+
     return bwrap_argv(
-        command,
-        read_only={ROOTS[path.parts[0]].joinpath(*path.parts[1:]): SANDBOX_RO / path
-                   for path in access.read_only},
+        ["mason", "forward"] + command,
+        read_only=read_only,
         read_write={
             trial_dir / "workspace": SANDBOX_WORK,
             trial_dir / "tmp": Path("/tmp"),
             trial_dir / "home": SANDBOX_HOME,
         },
-        env={"HOME": str(SANDBOX_HOME), "PATH": "/usr/bin", "LANG": "C.UTF-8"},
         cwd=SANDBOX_WORK,
     )
-
-
-def proxy(trial_dir: Path, cli: str) -> ContextManager[None]:
-    """
-    Allow only the provider hosts for this CLI while the trial runs.
-    """
-    raise NotImplementedError

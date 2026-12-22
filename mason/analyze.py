@@ -1,5 +1,5 @@
 """
-Inspect a run: group trial results by task and agent.
+Inspect a run: group trial results by task, agent and workflow.
 """
 from typing import Literal, Optional
 

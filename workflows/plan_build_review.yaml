@@ -1,0 +1,5 @@
+# Each role and the roles that can follow it. The first role starts.
+# If a role has more than one choice, the agent selects one before it stops.
+planner:  [builder]
+builder:  [reviewer]
+reviewer: [builder, finish]

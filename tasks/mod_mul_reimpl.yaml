@@ -4,7 +4,8 @@ kernel: l1_mod_mul
 file_access:
   policy: [common, impl, hls]
   read_only: [tessera/reference/field.py]
-agents: [claude_opus_high, codex_high, claude_plan_build_review]
+agents: [claude_opus_high]
+workflows: [solo_impl, plan_build_review]
 to: syn
 
 # A fixed sweep: the agent changes the headers, not the parameters

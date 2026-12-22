@@ -2,7 +2,8 @@
 kernel: l1_mod_mul
 file_access:
   policy: [common, dse]
-agents: [claude_opus_high, codex_high]
+agents: [claude_opus_high]
+workflows: [solo_dse]
 to: syn
 
 # Set by Mason. The agent cannot change them.

@@ -2,11 +2,11 @@
 
 ## Configure an agent in `agents.yaml`
 
-## Choose a role prompt and shared guides
+## Write a role prompt
 
-## Run a single session
+## Run one role with a `solo` workflow
 
-## Connect roles with `next`
+## Connect roles in `workflows/`
 
 ## Share notes and scratch files within a trial
 

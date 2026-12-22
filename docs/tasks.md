@@ -1,6 +1,6 @@
 # Defining a task
 
-## Choose a kernel and agents
+## Choose a kernel, agents and workflows
 
 ## Choose the Tessera stage for scoring
 

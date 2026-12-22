@@ -17,10 +17,10 @@ def stage(task: Task, access: Access, workspace: Path, dest: Path) -> list[str]:
     raise NotImplementedError
 
 
-def serve(trial_dir: Path, task: Task, access: Access, deadline: float,
+def serve(sockets: Path, trial_dir: Path, task: Task, access: Access, deadline: float,
           threads: Optional[int], procs: Optional[int]) -> ContextManager[list[Submission]]:
     """
-    Serve the trial socket and yield the list of submissions. Finish active grading on exit.
+    Serve sockets/submit.sock and yield the list of submissions. Finish active grading on exit.
     Use the private seeds in the run config and the time left before the Unix deadline.
     """
     raise NotImplementedError

@@ -1,5 +1,5 @@
 """
-The mason command. trim, run and analyze run on the host; submit runs in the sandbox.
+The mason command. trim, run and analyze run on the host; submit and forward run in the sandbox.
 """
 import logging
 import sys
@@ -8,6 +8,7 @@ from pathlib import Path
 import click
 
 from mason import core, helpers
+from mason.agents import forward as forwarder
 from mason.analyze import analyze as summarize
 from mason.const import LOG_FORMAT, SANDBOX_WORK, SUBMIT_SOCKET
 from mason.grading import grader
@@ -37,23 +38,21 @@ def trim():
 @click.option('--task', 'task_files', multiple=True, type=click.Path(exists=True, dir_okay=False, path_type=Path),
               help='One task YAML file.')
 @click.option('--trials', default=1, show_default=True, type=click.IntRange(min=1),
-              help='Independent trials for each agent.')
+              help='Independent trials for each agent and workflow.')
 @click.option('--jobs', '-j', default=1, show_default=True, type=click.IntRange(min=1),
               help='Trials that run at the same time.')
 @click.option('--threads', '-t', type=click.IntRange(min=1),
               help='Threads for the whole run. Each Tessera call gets threads // jobs. [default: Tessera]')
 @click.option('--threads-per-process', '-p', 'procs', type=click.IntRange(min=1),
               help='Threads per tool process, passed to Tessera unchanged. [default: Tessera]')
-@click.option('--deadline', '-d', type=click.IntRange(min=1),
-              help='Minutes for each trial. Overrides the task deadline.')
 @click.option('--resume', 'run_id', metavar='RUN_ID',
               help='Continue a paused run. Completed trials stay; interrupted trials restart.')
 @click.option('--verbose', '-v', is_flag=True, help='Show debug messages on stderr.')
-def run(task_files, trials, jobs, threads, procs, deadline, run_id, verbose):
+def run(task_files, trials, jobs, threads, procs, run_id, verbose):
     """
     Host: run agents on one task in isolated trials.
 
-    Run each agent for the given number of trials. Each trial gets its own sandbox, workspace and full deadline.
+    Run each agent with each workflow for the given number of trials. Each trial gets its own sandbox, workspace and full deadline.
     """
     if len(task_files) + bool(run_id) != 1:
         raise click.UsageError("give one --task or --resume")
@@ -66,7 +65,7 @@ def run(task_files, trials, jobs, threads, procs, deadline, run_id, verbose):
             core.resume(run_id)
             return
 
-        run_id = core.run(task_files[0], trials, jobs, threads, procs, deadline)
+        run_id = core.run(task_files[0], trials, jobs, threads, procs)
     except ValueError as e:
         raise click.ClickException(str(e)) from e
 
@@ -84,6 +83,16 @@ def submit(workspace):
     click.echo(grader.request(SUBMIT_SOCKET, workspace).model_dump_json(indent=2))
 
 
+# Hidden because only Mason uses it. The options after COMMAND belong to COMMAND.
+@app.command(hidden=True, context_settings={"allow_interspersed_args": False})
+@click.argument('command', nargs=-1, required=True, type=click.UNPROCESSED)
+def forward(command):
+    """
+    Sandbox: run COMMAND with network access through the Mason proxy.
+    """
+    sys.exit(forwarder.run(list(command)))
+
+
 @app.command()
 @click.argument('run_id')
 @click.option('--stats', metavar='METRIC', help='Statistics of one numeric metric, for example latency.')
@@ -95,7 +104,7 @@ def submit(workspace):
 @click.option('--json', 'fmt', flag_value='json', help='Print JSON.')
 def analyze(run_id, stats, trials, submissions, where, all_columns, fmt):
     """
-    Host: summarize a run by task and agent.
+    Host: summarize a run by task, agent and workflow.
 
     Show success counts, mean time in minutes and token counts. Hardware statistics
     use verified winners only. Interrupted trials appear apart.

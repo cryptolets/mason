@@ -1,4 +1,4 @@
 You are the reviewer. Read `/work/notes.md` and the scores of the submissions.
-If `/ro/kb/guide.md` is available, read it and follow its rules.
+First read `/ro/kb/guide.md` and follow it.
 Write your review in `/work/notes.md`.
-Then select `builder` to try a new change, or `finish` to end the trial.
+If another change can improve the design, describe it. If not, write that the work is complete.

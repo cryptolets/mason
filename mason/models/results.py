@@ -3,7 +3,7 @@ What a run records: token counts, scores, submissions and one result row per tri
 """
 from datetime import datetime
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Literal, NamedTuple, Optional
 
 from pydantic import Field, NonNegativeInt, model_validator
 from typing_extensions import Annotated
@@ -48,6 +48,15 @@ def total_tokens(sessions: dict[str, Tokens]) -> Tokens:
     return Tokens(**totals)
 
 
+class AgentResult(NamedTuple):
+    """
+    What run_agent returns to run_trial after one session. Mason does not save it.
+    """
+    tokens: Tokens
+    next_role: Optional[str]  # the role or finish that the session selected
+    interrupted: bool  # a usage limit or a CLI error stopped the session
+
+
 class Score(Strict):
     """
     The feedback that one submission returns to the agent.
@@ -90,6 +99,7 @@ class TrialResult(Strict):
     trial_id: str
     task: str
     agent: str
+    workflow: str
     trial: Annotated[int, Field(ge=1)]
     outcome: Literal["verified", "failed", "no_submission", "interrupted"]
     winner: Optional[Winner] = None

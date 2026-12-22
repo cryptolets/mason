@@ -53,11 +53,12 @@ Scalar = Union[StrictInt, float, str, bool]
 
 class Task(Strict):
     """
-    The kernel, what the agent can see and edit, the agents to run and how to rank designs.
+    The kernel, what the agent can see and edit, what to run and how to rank designs.
     """
     kernel: str
     file_access: FileAccess
     agents: Annotated[list[str], Field(min_length=1)]
+    workflows: Annotated[list[str], Field(min_length=1)]  # Mason runs every agent with every workflow
     to: str = "syn"  # the Tessera stage that each submission runs to
     fixed_params: dict[str, Scalar] = {}
     var_params: dict[str, Annotated[list[Scalar], Field(min_length=1)]] = {}
@@ -71,6 +72,8 @@ class Task(Strict):
     def check(self):
         if len(set(self.agents)) != len(self.agents):
             raise ValueError("List each agent only once")
+        if len(set(self.workflows)) != len(self.workflows):
+            raise ValueError("List each workflow only once")
 
         both = sorted(set(self.fixed_params) & set(self.var_params))
         if both:
