@@ -22,19 +22,66 @@ You work on one hardware design task in a sandbox.
 - `kernel` is the hardware design that you work on.
 - `target` lists the metrics to minimize. The first metric is the most important. The second metric breaks ties.
 - If `tie` is set, designs that are this close on the first metric are equal.
-- `fixed_params` are values that you cannot change.
-- `var_params` are the values that you can select in `/work/sweep.yaml`.
+- `fixed_params` and `fixed_flags` are settings that you cannot change.
+- `var_params` and `var_flags` give the limits for the settings that you can select in `/work/sweep.yaml`.
 - `deadline` is the time in minutes for the full trial. Your prompt gives the time that is left.
 
 The other fields are settings for Mason.
+
+## Sweep settings
+
+This section applies only if your task has `var_params`. Write `/work/sweep.yaml` with two blocks:
+
+- `sweep` holds the parameters from `var_params`. Give a list of values for each parameter.
+- `flags` holds the flags from `var_flags`. Give one value for each flag. It applies to the full submission.
+
+The task gives one of these limits for each setting:
+
+| Limit | What you can write |
+|---|---|
+| A list | Values from the list. This setting is necessary. |
+| `min` and `max` | Numbers in this range. This setting is optional. |
+| A map | Entries for the names in the map. This setting is optional. |
+
+A child kernel is inline by default. To build a child separately, add it to `blackbox`.
+If you use `blackbox`, you can also set how the parent and the child divide the clock period.
+Do not use the example values as a recommendation:
+
+```yaml
+sweep:
+  dep_period_ratio: [1.0]
+  dep_io_ratio: [0.1, 0.2]
+  deps:
+    child_a: {io_delay: [0.1]}
+flags:
+  blackbox: {parent: [child_a, child_b]}
+```
+
+- `dep_period_ratio` multiplied by the parent period gives the child period.
+- `dep_io_ratio` multiplied by the child period gives the time that stays for the parent at each child port.
+- `deps` sets `period` and `io_delay` for one child in ns. These values replace the ratios.
+- `bb_syn_metrics: true` uses the area and delay of the child after synthesis. `false` uses the HLS estimates.
+
+`/ro/tessera/docs/sweeps.md` gives more information.
 
 ## Submissions
 
 - To get a score, run `mason submit`. You cannot run the EDA tools yourself.
 - Mason sends only the files that you can edit. It does not send notes or scratch files.
-- Mason checks the files before it runs Tessera. A bad file gets the status `rejected`.
+- `mason submit` waits until the score is ready. This can take hours. Do not stop it.
+- One submission can contain more than one value for each parameter. Mason builds every valid combination.
 - Each submission uses the time that remains in the trial. You can submit many times.
 - Mason keeps the best design from all your submissions and verifies it at the end.
+
+The score has these fields:
+
+| Field | Meaning |
+|---|---|
+| `status` | `ok`: at least one design is correct and meets timing. `failed`: no design does. `rejected`: `violations` gives the reasons. `error`: Tessera stopped, and this is not a fault in your design. |
+| `warnings` | Settings that had no effect, and combinations that Tessera skipped |
+| `designs` | The parameters and metrics of each design. If a design failed, `failed` gives the stage. |
+| `best` | The best design in this submission |
+| `designs_skipped` | The number of designs that did not start before the deadline |
 
 ## Lessons
 

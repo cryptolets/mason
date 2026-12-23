@@ -8,6 +8,11 @@ agents: [claude_opus_high]
 workflows: [solo_impl, plan_build_review]
 to: syn
 
+target: [area, latency]
+tie: 3%
+deadline: 300
+metrics_only: false
+
 # A fixed sweep: the agent changes the headers, not the parameters
 fixed_params:
   field: bn254_base
@@ -22,7 +27,6 @@ fixed_params:
   base_mul_width: 63
   kar_base_mul_width: 127
 
-target: [area, latency]
-tie: 3%
-deadline: 300
-metrics_only: false
+fixed_flags:
+  num_test_samples: 100  # for each design
+  power_activity: saif

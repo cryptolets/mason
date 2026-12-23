@@ -13,7 +13,7 @@ from mason.agents.sandbox import SANDBOX_ENV, trial_argv
 from mason.const import NEXT_ROLE_FILE, PROMPT_DIR, SANDBOX_WORK
 from mason.models.agent import Agent
 from mason.models.results import AgentResult
-from mason.models.task import Access
+from mason.models.access import Access
 
 logger = logging.getLogger('mason')
 

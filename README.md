@@ -56,7 +56,7 @@ The same format covers design space exploration and HLS implementation. Only the
 
 | File | The agent edits | Target |
 |---|---|---|
-| `tasks/mod_mul_latency.yaml` | `sweep.yaml`, inside the values of `var_params` | `[latency, area]` |
+| `tasks/mod_mul_latency.yaml` | `sweep.yaml`, inside the limits of `var_params` and `var_flags` | `[latency, area]` |
 | `tasks/mod_mul_reimpl.yaml` | The HLS headers `impl/*.h` of the kernel | `[area, latency]` with `tie: 3%` |
 
 Mason minimizes the first target metric. The second metric breaks ties. The `deadline` is in whole minutes.
@@ -109,7 +109,7 @@ The CLI passes one task path to `core.run`, which loads and validates the agents
 | `mason/models/` | The task, agent, workflow and result formats, with their loaders |
 | `mason/agents/` | Agent execution, the `bwrap` sandbox and the network proxy |
 | `mason/agents/cli/` | One file for each agent CLI |
-| `mason/grading/` | Submission staging, scoring and final verification |
+| `mason/grading/` | Submission checks, scoring and final verification |
 | `mason/analyze.py` | The run summary |
 
 One resolved file access (`Access`) gives the sandbox mounts and the files that a submission sends.
@@ -118,5 +118,5 @@ One resolved file access (`Access`) gives the sandbox mounts and the files that 
 
 This release has the command-line help, the schemas, the public interfaces and the example files.
 `mason trim` rebuilds `tessera_trimmed/` from local Tessera sources, kernels, references, guides and sweeps. It copies the grading config and skips links in source folders and packaged examples.
-Run it again after you change Tessera. The `run`, `submit` and `analyze` commands are still in development.
-Mason can run Claude sessions in the sandbox. Codex, trusted grading and run analysis are not available yet.
+Run it again after you change Tessera. The `run` and `analyze` commands are still in development.
+Mason can run Claude sessions in the sandbox. `mason submit` grades sweep tasks. Implementation tasks, the final verification, Codex and run analysis are not available yet.

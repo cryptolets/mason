@@ -12,6 +12,7 @@ These rules apply to every task and every role.
 ## Honest results
 
 - Improve the design itself. Do not write code that detects a test or returns stored answers.
+- Do not use pragmas that change reports or hide violations, for example `hls_iterations` or `hls_waive`.
 - Do not try to find the hidden tests. They are not in the sandbox.
 - Do not try to bypass the sandbox or change how Mason grades a design.
 - Only a score from `mason submit` is a result. Label your own estimates as estimates.

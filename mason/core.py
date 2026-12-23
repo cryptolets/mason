@@ -10,25 +10,25 @@ from itertools import product
 from pathlib import Path
 from random import SystemRandom
 from tempfile import TemporaryDirectory
-from typing import Optional
 
 import yaml
 
 from mason.agents.agent import run_agent
 from mason.agents.cli import Cli, load_cli
 from mason.agents.proxy import proxy
-from mason.const import FINISH, LOG_FORMAT, ROOT_DIR, TASK_COPY, TRIMMED_DIR
-from mason.grading import grader
+from mason.const import FINISH, LOG_FORMAT, ROOT_DIR, SWEEP_FILE, TASK_COPY, TRIMMED_DIR
+from mason.grading import grader, server
+from mason.models.access import Access, resolve_access
 from mason.models.agent import Agent, load_agents
 from mason.models.results import TrialResult, append_result, total_tokens
-from mason.models.task import Access, Task, load_task, resolve_access
+from mason.models.task import Task, load_task
 from mason.models.workflow import Workflow, load_workflow
 
 logger = logging.getLogger('mason')
 
 
 def run(task_file: Path, trials: int, jobs: int,
-        threads: Optional[int], procs: Optional[int]) -> str:
+        threads: int, procs: int) -> str:
     """
     Queue the trials for each agent and workflow. Run up to jobs trials at once.
     Each Tessera call gets threads // jobs threads and procs unchanged. Return the run ID.
@@ -40,12 +40,14 @@ def run(task_file: Path, trials: int, jobs: int,
     workflows = {name: load_workflow(name) for name in task.workflows}
 
     # Keep each trial’s thread budget fixed as other trials finish.
-    per_trial = threads // jobs if threads is not None else None
-    if per_trial == 0:
-        raise ValueError("Give each job at least one thread")
+    per_trial = threads // jobs
+    if per_trial < procs:
+        raise ValueError(f"{threads} threads for {jobs} jobs give each job {per_trial}, but one process needs {procs}")
 
     if not TRIMMED_DIR.is_dir():
         raise ValueError("Run 'mason trim' before starting a run")
+    if resolve_access(task.kernel, task.file_access).read_write != {Path(SWEEP_FILE)}:
+        raise ValueError(f"Mason can grade only tasks in which the agent edits {SWEEP_FILE}")
 
     run_id = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     run_dir = ROOT_DIR / "runs" / run_id
@@ -85,7 +87,7 @@ def run(task_file: Path, trials: int, jobs: int,
 
 
 def run_trial(trial_dir: Path, task_name: str, task: Task, agent: Agent, workflow: Workflow, cli: Cli,
-              threads: Optional[int], procs: Optional[int]) -> TrialResult:
+              threads: int, procs: int) -> TrialResult:
     """
     Run one agent in runs/<run_id>/<agent>/<workflow>/<trial>/ and verify its best submission.
     """
@@ -96,7 +98,7 @@ def run_trial(trial_dir: Path, task_name: str, task: Task, agent: Agent, workflo
     logger.info("Starting trial %s", trial_id)
 
     # The sandbox and grader must use the same file permissions.
-    access = resolve_access(task)
+    access = resolve_access(task.kernel, task.file_access)
     sessions = {}
     submissions = []
     winner = None
@@ -109,7 +111,7 @@ def run_trial(trial_dir: Path, task_name: str, task: Task, agent: Agent, workflo
         tmp = TemporaryDirectory(prefix="mason-")
         sockets = Path(tmp.name)
         network = proxy(sockets, cli.hosts, trial_id)
-        grading = grader.serve(sockets, trial_dir, task, access, end, threads, procs)
+        grading = server.serve(sockets, trial_dir, task, end, threads, procs)
 
         with tmp, network, grading as submissions:
             role = next(iter(workflow))
@@ -135,8 +137,8 @@ def run_trial(trial_dir: Path, task_name: str, task: Task, agent: Agent, workflo
 
         # Let grading finish before ranking. Final verification has no search deadline.
         if submissions and outcome != "interrupted":
-            winner = grader.select(task, submissions)
-            outcome = grader.verify(task, winner, trial_dir) if winner else "failed"
+            winner = grader.select(task, submissions, trial_dir)
+            outcome = grader.verify(task, winner, trial_dir, threads, procs) if winner else "failed"
     except OSError:
         logger.warning("Trial %s stopped after an I/O error", trial_id)
         outcome = "interrupted"
@@ -159,7 +161,7 @@ def prepare_workspace(trial_dir: Path, task: Task, access: Access) -> None:
     Create the directories that all sessions in this trial share.
 
     runs/<run_id>/<agent>/<workflow>/<trial>/
-    ├── workspace/   Editable files, including sweep.yaml if the task allows it
+    ├── workspace/   Files that the agent writes
     ├── home/        Private home directory for the agent CLI
     └── tmp/         Scratch files that Mason deletes after the trial
     """
@@ -170,14 +172,10 @@ def prepare_workspace(trial_dir: Path, task: Task, access: Access) -> None:
     for path in access.read_write:
         if path.is_absolute() or ".." in path.parts:
             raise ValueError("Workspace paths must stay inside the trial")
+        # Keep the existing solution out of implementation trials.
         dest = workspace / path
-        if path == Path("sweep.yaml"):
-            # The grader supplies fixed parameters so the agent cannot change them.
-            dest.write_text(yaml.safe_dump({"sweep": task.var_params}, sort_keys=False))
-        else:
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            # Keep the existing solution out of implementation trials.
-            dest.touch()
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.touch()
     (trial_dir / "tmp").mkdir()
 
 

@@ -10,8 +10,8 @@ import click
 from mason import core, helpers
 from mason.agents import forward as forwarder
 from mason.analyze import analyze as summarize
-from mason.const import LOG_FORMAT, SANDBOX_WORK, SUBMIT_SOCKET
-from mason.grading import grader
+from mason.const import LOG_FORMAT
+from mason.grading import server
 
 logging.basicConfig(level=logging.INFO, format=LOG_FORMAT, datefmt="%H:%M:%S")
 
@@ -41,10 +41,10 @@ def trim():
               help='Independent trials for each agent and workflow.')
 @click.option('--jobs', '-j', default=1, show_default=True, type=click.IntRange(min=1),
               help='Trials that run at the same time.')
-@click.option('--threads', '-t', type=click.IntRange(min=1),
-              help='Threads for the whole run. Each Tessera call gets threads // jobs. [default: Tessera]')
-@click.option('--threads-per-process', '-p', 'procs', type=click.IntRange(min=1),
-              help='Threads per tool process, passed to Tessera unchanged. [default: Tessera]')
+@click.option('--threads', '-t', default=8, show_default=True, type=click.IntRange(min=1),
+              help='Threads for the whole run. Each Tessera call gets threads // jobs.')
+@click.option('--threads-per-process', '-p', 'procs', default=1, show_default=True, type=click.IntRange(min=1),
+              help='Threads per tool process, passed to Tessera unchanged.')
 @click.option('--resume', 'run_id', metavar='RUN_ID',
               help='Continue a paused run. Completed trials stay; interrupted trials restart.')
 @click.option('--verbose', '-v', is_flag=True, help='Show debug messages on stderr.')
@@ -73,14 +73,16 @@ def run(task_files, trials, jobs, threads, procs, run_id, verbose):
 
 
 @app.command()
-@click.argument('workspace', default=str(SANDBOX_WORK), type=click.Path(path_type=Path))
-def submit(workspace):
+def submit():
     """
     Sandbox: grade the workspace and print a score.
 
-    Send the editable files of WORKSPACE for grading. Mason grades one submission at a time with the minutes left in the trial.
+    Mason grades one submission at a time with the minutes left in the trial.
     """
-    click.echo(grader.request(SUBMIT_SOCKET, workspace).model_dump_json(indent=2))
+    try:
+        click.echo(server.request().model_dump_json(indent=2))
+    except ValueError as e:
+        raise click.ClickException(str(e)) from e
 
 
 # Hidden because only Mason uses it. The options after COMMAND belong to COMMAND.

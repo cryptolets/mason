@@ -7,7 +7,7 @@ from pathlib import Path
 from mason.agents.cli import Cli
 from mason.const import (PROXY_PORT, ROOT_DIR, ROOTS, SANDBOX_BIN, SANDBOX_HOME, SANDBOX_RO, SANDBOX_RUN,
                          SANDBOX_WORK, TASK_COPY)
-from mason.models.task import Access
+from mason.models.access import Access
 
 VENV = Path(sys.prefix)  # contains the mason command
 

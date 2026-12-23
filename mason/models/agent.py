@@ -7,7 +7,7 @@ from typing import Literal, Optional
 from pydantic import model_validator
 
 from mason.const import AGENTS_FILE
-from mason.models.task import Strict, read_yaml
+from mason.models.base import Strict, read_yaml
 
 
 class Agent(Strict):

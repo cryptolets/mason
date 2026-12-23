@@ -3,12 +3,12 @@ What a run records: token counts, scores, submissions and one result row per tri
 """
 from datetime import datetime
 from pathlib import Path
-from typing import Literal, NamedTuple, Optional
+from typing import Any, Literal, NamedTuple, Optional
 
 from pydantic import Field, NonNegativeInt, model_validator
 from typing_extensions import Annotated
 
-from mason.models.task import Strict
+from mason.models.base import Strict
 
 Count = Optional[NonNegativeInt]  # null when the CLI does not report it
 
@@ -61,12 +61,13 @@ class Score(Strict):
     """
     The feedback that one submission returns to the agent.
     """
-    status: Literal["ok", "failed", "rejected"]
-    violations: list[str] = []  # why staging rejected the submission
-    designs: dict[str, dict[str, float]] = {}  # design hash -> metrics of eligible designs
-    best: Optional[str] = None  # design hash of the best design in this submission
+    status: Literal["ok", "failed", "rejected", "error"]  # error: Tessera stopped, not a design fault
+    violations: list[str] = []  # why Mason or Tessera rejected the submission
+    warnings: list[str] = []  # settings that Tessera ignored and designs that it skipped
+    designs: dict[str, dict[str, Any]] = {}  # design hash -> parameters, metrics and the failed stage, if any
+    best: Optional[str] = None  # design hash of the best correct design that meets timing
     reports: dict[str, str] = {}  # approved redacted reports; empty with metrics_only
-    batches_skipped: NonNegativeInt = 0  # deadline batches that Tessera did not start
+    designs_skipped: NonNegativeInt = 0  # designs that Tessera did not start before the deadline
 
 
 class Submission(Strict):
@@ -87,8 +88,8 @@ class Winner(Strict):
     """
     submission: NonNegativeInt
     design: str  # design hash
-    metrics: dict[str, float]  # search measurements, kept after final verification
-    final_metrics: dict[str, float] = {}
+    metrics: dict[str, Any]  # parameters and measurements from the submission
+    final_metrics: dict[str, Any] = {}  # the same from verify, with gate-level simulation and power
 
 
 class TrialResult(Strict):
