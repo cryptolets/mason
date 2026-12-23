@@ -7,7 +7,6 @@ from typing import Any, Literal, Optional, Union
 from pydantic import Field, StrictInt
 from typing_extensions import Annotated
 
-from mason.const import POLICY_DIR
 from mason.models.access import FileAccess, load_policy
 from mason.models.base import Strict, read_yaml
 
@@ -53,7 +52,7 @@ class Task(Strict):
     var_flags: dict[str, Limit] = {}
 
 
-def load_task(path: Path, agents: set[str]) -> Task:
+def load_task(root: Path, path: Path, agents: set[str]) -> Task:
     """
     Load one task file. Its agents and policies must exist.
     """
@@ -63,10 +62,10 @@ def load_task(path: Path, agents: set[str]) -> Task:
     if unknown:
         raise ValueError(f"unknown agents: {', '.join(unknown)}")
 
-    missing = [n for n in task.file_access.policy if not (POLICY_DIR / f"{n}.yaml").is_file()]
+    missing = [n for n in task.file_access.policy if not (root / "policies" / f"{n}.yaml").is_file()]
     if missing:
         raise ValueError(f"unknown policies: {', '.join(missing)}")
 
     for name in task.file_access.policy:
-        load_policy(name)
+        load_policy(root, name)
     return task

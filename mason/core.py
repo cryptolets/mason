@@ -16,74 +16,95 @@ import yaml
 from mason.agents.agent import run_agent
 from mason.agents.cli import Cli, load_cli
 from mason.agents.proxy import proxy
-from mason.const import FINISH, LOG_FORMAT, ROOT_DIR, SWEEP_FILE, TASK_COPY, TRIMMED_DIR
+from mason.const import (AGENTS_FILE, FINISH, INPUT_DIRS, INPUTS, LOG_FORMAT, ROOT_DIR, RUNS_DIR, TASK_COPY,
+                         TRIMMED_DIR)
 from mason.grading import grader, server
+from mason.helpers import inputs_dir, set_aside
 from mason.models.access import Access, resolve_access
 from mason.models.agent import Agent, load_agents
-from mason.models.results import TrialResult, append_result, total_tokens
+from mason.models.results import TrialResult, append_result, load_summary, save_summary, total_tokens
 from mason.models.task import Task, load_task
 from mason.models.workflow import Workflow, load_workflow
 
 logger = logging.getLogger('mason')
 
 
-def run(task_file: Path, trials: int, jobs: int,
-        threads: int, procs: int) -> str:
+def load_run(root: Path, task_file: Path) -> tuple[Task, dict[str, Agent], dict[str, Workflow], dict[str, Cli]]:
     """
-    Queue the trials for each agent and workflow. Run up to jobs trials at once.
-    Each Tessera call gets threads // jobs threads and procs unchanged. Return the run ID.
+    Load a task with its agents, workflows and CLIs. root is Mason or the inputs of a run.
     """
-    agents = load_agents()
+    agents = load_agents(root)
     logger.debug("Loading task %s", task_file)
-    task = load_task(task_file, set(agents))
+    task = load_task(root, task_file, set(agents))
+    workflows = {name: load_workflow(root, name) for name in task.workflows}
     clis = {name: load_cli(agents[name].cli) for name in task.agents}
-    workflows = {name: load_workflow(name) for name in task.workflows}
+    return task, agents, workflows, clis
 
-    # Keep each trial’s thread budget fixed as other trials finish.
-    per_trial = threads // jobs
-    if per_trial < procs:
-        raise ValueError(f"{threads} threads for {jobs} jobs give each job {per_trial}, but one process needs {procs}")
 
-    if not TRIMMED_DIR.is_dir():
-        raise ValueError("Run 'mason trim' before starting a run")
-    if resolve_access(task.kernel, task.file_access).read_write != {Path(SWEEP_FILE)}:
-        raise ValueError(f"Mason can grade only tasks in which the agent edits {SWEEP_FILE}")
+def setup_run(task_file: Path, trials: int, jobs: int, threads: int, procs: int) -> Path:
+    """
+    Create the folder of a new run with its inputs and settings.
+    """
+    load_run(ROOT_DIR, task_file)  # find mistakes before the run folder exists
 
     run_id = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    run_dir = ROOT_DIR / "runs" / run_id
+    run_dir = RUNS_DIR / run_id
     run_dir.mkdir(mode=0o700, parents=True)
+
+    # Trials and resume read only these copies, so a later edit cannot change a run.
+    inputs = run_dir / INPUTS
+    for name in INPUT_DIRS:
+        shutil.copytree(ROOT_DIR / name, inputs / name, ignore=shutil.ignore_patterns("vendor"))
+    shutil.copyfile(ROOT_DIR / AGENTS_FILE, inputs / AGENTS_FILE)
+    shutil.copyfile(task_file, run_dir / TASK_COPY)
 
     # All trials use the same private tests. Final verification uses a different seed.
     search, final = SystemRandom().sample(range(2**32), 2)
-    config = {"task": task_file.stem, "search_seed": search, "final_seed": final}
+    config = {"task": task_file.stem, "search_seed": search, "final_seed": final,
+              "trials": trials, "jobs": jobs, "threads": threads, "procs": procs}
     (run_dir / "config.yaml").write_text(yaml.safe_dump(config))
+    return run_dir
 
-    # Agents read this copy, so a later edit of the task cannot change a run.
-    shutil.copyfile(task_file, run_dir / TASK_COPY)
 
-    log = logging.FileHandler(run_dir / "run.log")
-    log.setFormatter(logging.Formatter(LOG_FORMAT))
-    logger.addHandler(log)
+def prepare_workspace(trial_dir: Path, task: Task, access: Access) -> None:
+    """
+    Create the directories that all sessions in this trial share.
+
+    runs/<run_id>/<agent>/<workflow>/<trial>/
+    ├── workspace/   Files that the agent writes
+    ├── home/        Private home directory for the agent CLI
+    └── tmp/         Scratch files that Mason deletes after the trial
+    """
+    workspace = trial_dir / "workspace"
+    workspace.mkdir()
+    (trial_dir / "home").mkdir()
+
+    for path in access.read_write:
+        if path.is_absolute() or ".." in path.parts:
+            raise ValueError("Workspace paths must stay inside the trial")
+        # Keep the existing solution out of implementation trials.
+        dest = workspace / path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.touch()
+    (trial_dir / "tmp").mkdir()
+
+
+def verify_trial(trial_dir: Path, task: Task, result: TrialResult, threads: int, procs: int) -> TrialResult:
+    """
+    Verify the winner of a trial and save the final outcome. This step has no deadline.
+    """
+    start = time.time()
+    if (trial_dir / "final").exists():
+        set_aside(trial_dir / "final")
+
     try:
-        logger.info("Starting run %s", run_id)
-        with ThreadPoolExecutor(max_workers=jobs) as pool:
-            pending = []
-            for agent, workflow, trial in product(task.agents, task.workflows, range(1, trials + 1)):
-                trial_dir = run_dir / agent / workflow / str(trial)
-                trial_dir.mkdir(parents=True)
-                pending.append(pool.submit(run_trial, trial_dir, task_file.stem, task, agents[agent],
-                                           workflows[workflow], clis[agent], per_trial, procs))
+        result.outcome = grader.verify(task, result.winner, trial_dir, threads, procs)
+    except OSError:
+        logger.warning("Verification of %s stopped after an I/O error", result.trial_id)
 
-            # Log each result as soon as it arrives, even if earlier trials are still running.
-            for future in as_completed(pending):
-                result = future.result()
-                append_result(run_dir, result)
-                logger.info("%s: %s", result.trial_id, result.outcome)
-    finally:
-        logger.removeHandler(log)
-        log.close()
-
-    return run_id
+    result.minutes += (time.time() - start) / 60
+    save_summary(trial_dir, result)
+    return result
 
 
 def run_trial(trial_dir: Path, task_name: str, task: Task, agent: Agent, workflow: Workflow, cli: Cli,
@@ -97,8 +118,7 @@ def run_trial(trial_dir: Path, task_name: str, task: Task, agent: Agent, workflo
     trial_id = f"{agent_name}/{workflow_name}/{trial}"
     logger.info("Starting trial %s", trial_id)
 
-    # The sandbox and grader must use the same file permissions.
-    access = resolve_access(task.kernel, task.file_access)
+    access = resolve_access(inputs_dir(trial_dir), task.kernel, task.file_access)
     sessions = {}
     submissions = []
     winner = None
@@ -135,10 +155,10 @@ def run_trial(trial_dir: Path, task_name: str, task: Task, agent: Agent, workflo
                     break
                 role = choice
 
-        # Let grading finish before ranking. Final verification has no search deadline.
+        # Let grading finish before ranking. A winner stays interrupted until verify_trial finishes.
         if submissions and outcome != "interrupted":
             winner = grader.select(task, submissions, trial_dir)
-            outcome = grader.verify(task, winner, trial_dir, threads, procs) if winner else "failed"
+            outcome = "interrupted" if winner else "failed"
     except OSError:
         logger.warning("Trial %s stopped after an I/O error", trial_id)
         outcome = "interrupted"
@@ -152,35 +172,76 @@ def run_trial(trial_dir: Path, task_name: str, task: Task, agent: Agent, workflo
         winner=winner, submissions=len(submissions), minutes=(time.time() - start) / 60,
         sessions=sessions, tokens=total_tokens(sessions),
     )
-    (trial_dir / "summary.json").write_text(result.model_dump_json(indent=2))
-    return result
+    save_summary(trial_dir, result)
+    return verify_trial(trial_dir, task, result, threads, procs) if winner else result
 
 
-def prepare_workspace(trial_dir: Path, task: Task, access: Access) -> None:
+def run_trials(run_dir: Path) -> None:
     """
-    Create the directories that all sessions in this trial share.
-
-    runs/<run_id>/<agent>/<workflow>/<trial>/
-    ├── workspace/   Files that the agent writes
-    ├── home/        Private home directory for the agent CLI
-    └── tmp/         Scratch files that Mason deletes after the trial
+    Run each trial of a run that is not finished, up to jobs trials at once.
     """
-    workspace = trial_dir / "workspace"
-    workspace.mkdir()
-    (trial_dir / "home").mkdir()
+    config = yaml.safe_load((run_dir / "config.yaml").read_text())
+    task, agents, workflows, clis = load_run(run_dir / INPUTS, run_dir / TASK_COPY)
 
-    for path in access.read_write:
-        if path.is_absolute() or ".." in path.parts:
-            raise ValueError("Workspace paths must stay inside the trial")
-        # Keep the existing solution out of implementation trials.
-        dest = workspace / path
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.touch()
-    (trial_dir / "tmp").mkdir()
+    # Keep each trial's thread budget fixed as other trials finish.
+    budget = config["threads"] // config["jobs"], config["procs"]
+
+    log = logging.FileHandler(run_dir / "run.log")
+    log.setFormatter(logging.Formatter(LOG_FORMAT))
+    logger.addHandler(log)
+    try:
+        logger.info("Starting run %s", run_dir.name)
+        (run_dir / "results.jsonl").write_text("")  # one row for each trial, also after resume
+
+        with ThreadPoolExecutor(max_workers=config["jobs"]) as pool:
+            pending = []
+            for agent, workflow, trial in product(task.agents, task.workflows, range(1, config["trials"] + 1)):
+                trial_dir = run_dir / agent / workflow / str(trial)
+                result = load_summary(trial_dir)
+
+                if result and result.outcome != "interrupted":
+                    append_result(run_dir, result)
+                elif result and result.winner:
+                    pending.append(pool.submit(verify_trial, trial_dir, task, result, *budget))
+                else:
+                    if trial_dir.exists():
+                        set_aside(trial_dir)
+                    trial_dir.mkdir(parents=True)
+                    pending.append(pool.submit(run_trial, trial_dir, config["task"], task, agents[agent],
+                                               workflows[workflow], clis[agent], *budget))
+
+            # Log each result as soon as it arrives, even if earlier trials are still running.
+            for future in as_completed(pending):
+                result = future.result()
+                append_result(run_dir, result)
+                logger.info("%s: %s", result.trial_id, result.outcome)
+    finally:
+        logger.removeHandler(log)
+        log.close()
+
+
+def run(task_file: Path, trials: int, jobs: int,
+        threads: int, procs: int) -> str:
+    """
+    Run each agent with each workflow for the given number of trials. Return the run ID.
+    """
+    if threads // jobs < procs:
+        raise ValueError(f"{threads} threads for {jobs} jobs give each job {threads // jobs}, "
+                         f"but one process needs {procs}")
+    if not TRIMMED_DIR.is_dir():
+        raise ValueError("Run 'mason trim' before starting a run")
+
+    run_dir = setup_run(task_file, trials, jobs, threads, procs)
+    run_trials(run_dir)
+    return run_dir.name
 
 
 def resume(run_id: str) -> None:
     """
-    Continue a paused run. Keep completed trials; restart interrupted ones from scratch.
+    Continue a stopped run. Keep finished trials and restart the others from scratch.
+    If only the verification of a trial is missing, run only that.
     """
-    raise NotImplementedError
+    run_dir = RUNS_DIR / run_id
+    if not run_dir.is_dir():
+        raise ValueError(f"unknown run: {run_id}")
+    run_trials(run_dir)

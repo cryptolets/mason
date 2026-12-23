@@ -10,7 +10,8 @@ from pathlib import Path
 
 from mason.agents.cli import Cli
 from mason.agents.sandbox import SANDBOX_ENV, trial_argv
-from mason.const import NEXT_ROLE_FILE, PROMPT_DIR, SANDBOX_WORK
+from mason.const import NEXT_ROLE_FILE, SANDBOX_WORK
+from mason.helpers import inputs_dir
 from mason.models.agent import Agent
 from mason.models.results import AgentResult
 from mason.models.access import Access
@@ -18,12 +19,12 @@ from mason.models.access import Access
 logger = logging.getLogger('mason')
 
 
-def build_prompt(role: str, choices: list[str], minutes: int) -> str:
+def build_prompt(root: Path, role: str, choices: list[str], minutes: int) -> str:
     """
     Read the prompt of the role and add the time left.
     If more than one role can follow, ask the agent to select one.
     """
-    prompt = (PROMPT_DIR / f"{role}.md").read_text()
+    prompt = (root / "prompts" / f"{role}.md").read_text()
     prompt += f"\nYou have {minutes} minutes left.\n"
 
     if len(choices) > 1:
@@ -46,7 +47,7 @@ def run_agent(agent: Agent, role: str, choices: list[str], cli: Cli, trial_dir: 
     next_file.unlink(missing_ok=True)
 
     seconds = max(0, deadline - time.time())
-    prompt = build_prompt(role, choices, int(seconds // 60))
+    prompt = build_prompt(inputs_dir(trial_dir), role, choices, int(seconds // 60))
     argv = trial_argv(access, trial_dir, sockets, cli, cli.command(agent, prompt))
     env = {**SANDBOX_ENV, **cli.env(seconds)}
 

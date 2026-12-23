@@ -2,7 +2,7 @@
 # Minimize area. Designs within 3% area are equal, and latency breaks the tie.
 kernel: l1_mod_mul
 file_access:
-  policy: [common, impl, hls]
+  policy: [common, impl]
   read_only: [tessera/reference/field.py]
 agents: [claude_opus_high]
 workflows: [solo_impl, plan_build_review]

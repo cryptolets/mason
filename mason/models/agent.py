@@ -25,8 +25,8 @@ class Agent(Strict):
         return self
 
 
-def load_agents(path: Path = AGENTS_FILE) -> dict[str, Agent]:
-    agents = {name: Agent.model_validate(entry) for name, entry in read_yaml(path).items()}
+def load_agents(root: Path) -> dict[str, Agent]:
+    agents = {name: Agent.model_validate(entry) for name, entry in read_yaml(root / AGENTS_FILE).items()}
 
     # Each name is also a folder in runs/<run_id>/.
     for name in agents:

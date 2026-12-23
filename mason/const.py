@@ -8,13 +8,15 @@ LOG_FORMAT = "%(asctime)s [%(levelname)s] %(message)s"
 ROOT_DIR = Path(__file__).resolve().parent.parent
 TESSERA_DIR = ROOT_DIR / "tessera"
 TRIMMED_DIR = ROOT_DIR / "tessera_trimmed"  # trusted copy that grading uses
-ROOTS = {"tessera": TRIMMED_DIR, "kb": ROOT_DIR / "kb"}
-AGENTS_FILE = ROOT_DIR / "agents.yaml"
+VENDOR_DIR = ROOT_DIR / "kb" / "vendor"  # local manuals; runs do not copy them
+RUNS_DIR = ROOT_DIR / "runs"
 ENV_FILE = ROOT_DIR / ".env"  # auth tokens
 TASK_COPY = "task.yaml"  # the task file as the run started, in the run folder and /ro
-POLICY_DIR = ROOT_DIR / "policies"
-PROMPT_DIR = ROOT_DIR / "prompts"
-WORKFLOW_DIR = ROOT_DIR / "workflows"
+
+# Each run copies these to inputs/ in its folder and reads only the copies.
+INPUTS = "inputs"
+AGENTS_FILE = "agents.yaml"
+INPUT_DIRS = ("workflows", "prompts", "policies", "kb", TRIMMED_DIR.name)
 
 # Paths inside the sandbox
 SANDBOX_WORK = Path("/work")

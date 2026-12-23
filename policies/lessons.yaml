@@ -1,2 +1,0 @@
-# Lessons from earlier trials. To compare results without them, remove this policy from the task.
-read_only: [kb/lessons/*.md]

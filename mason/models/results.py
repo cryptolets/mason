@@ -126,3 +126,15 @@ def append_result(run_dir: Path, result: TrialResult) -> None:
     """
     with (run_dir / "results.jsonl").open("a") as f:
         f.write(result.model_dump_json() + "\n")
+
+
+def save_summary(trial_dir: Path, result: TrialResult) -> None:
+    (trial_dir / "summary.json").write_text(result.model_dump_json(indent=2))
+
+
+def load_summary(trial_dir: Path) -> Optional[TrialResult]:
+    """
+    Return the saved result of a trial, or None if the trial did not get that far.
+    """
+    path = trial_dir / "summary.json"
+    return TrialResult.model_validate_json(path.read_text()) if path.is_file() else None

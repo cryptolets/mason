@@ -1,5 +1,5 @@
 """
-The mason command. trim, run and analyze run on the host; submit and forward run in the sandbox.
+The mason command. trim, run, analyze and clean run on the host; submit and forward run in the sandbox.
 """
 import logging
 import sys
@@ -97,25 +97,41 @@ def forward(command):
 
 @app.command()
 @click.argument('run_id')
-@click.option('--stats', metavar='METRIC', help='Statistics of one numeric metric, for example latency.')
 @click.option('--trials', is_flag=True, help='One row for each trial.')
 @click.option('--submissions', is_flag=True, help='One row for each submission.')
-@click.option('--where', multiple=True, metavar='KEY=VALUE', help='Keep matching rows. Repeat to combine.')
-@click.option('--all-columns', is_flag=True, help='Show every column.')
-@click.option('--csv', 'fmt', flag_value='csv', help='Print CSV.')
-@click.option('--json', 'fmt', flag_value='json', help='Print JSON.')
-def analyze(run_id, stats, trials, submissions, where, all_columns, fmt):
+@click.option('--csv', 'csv_path', type=click.Path(dir_okay=False, path_type=Path),
+              help='Also write the rows to this file with full precision.')
+def analyze(run_id, trials, submissions, csv_path):
     """
-    Host: summarize a run by task, agent and workflow.
+    Host: summarize a run by agent and workflow.
 
-    Show success counts, mean time in minutes and token counts. Hardware statistics
+    Show success counts and the means of the target metrics, minutes and tokens. The metrics
     use verified winners only. Interrupted trials appear apart.
     """
     if trials and submissions:
         raise click.UsageError("give --trials or --submissions, not both")
 
-    rows = "trial" if trials else "submission" if submissions else "group"
-    click.echo(summarize(run_id, stats, rows, list(where), all_columns, fmt or "table"))
+    view = "trial" if trials else "submission" if submissions else "group"
+    try:
+        click.echo(summarize(run_id, view, csv_path))
+    except ValueError as e:
+        raise click.ClickException(str(e)) from e
+
+
+@app.command()
+@click.argument('run_id')
+def clean(run_id):
+    """
+    Host: delete the submission builds of a run to free disk space.
+
+    Keep the scores, logs, transcripts and the final build of each winner. Make sure that the
+    run is not active.
+    """
+    try:
+        count, size = helpers.clean(run_id)
+    except ValueError as e:
+        raise click.ClickException(str(e)) from e
+    click.echo(f"Deleted {count} builds from run {run_id} ({size / 1e6:.0f} MB)")
 
 
 def main():

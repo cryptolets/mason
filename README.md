@@ -29,13 +29,15 @@ Tessera is a git submodule in `tessera/`, pinned to one commit. To move the pin,
 
 ## Commands
 
-`trim`, `run` and `analyze` run on the host. `submit` runs inside the trial sandbox.
+`trim`, `run`, `analyze` and `clean` run on the host. `submit` runs inside the trial sandbox.
 
 ```bash
 mason trim                     # refresh the Tessera copy for agents and grading
 mason run --task tasks/mod_mul_latency.yaml --trials 2 --jobs 2 -t 8 -p 2
+mason run --resume <run_id>    # continue a stopped run
 mason submit                   # in the sandbox: grade /work and print the score
-mason analyze <run_id> --stats latency
+mason analyze <run_id>         # compare agents; add --trials, --submissions or --csv FILE
+mason clean <run_id>           # delete the submission builds; keep the scores and final builds
 ```
 
 | Option | Meaning |
@@ -49,6 +51,9 @@ mason analyze <run_id> --stats latency
 
 Use `mason <command> -h` to see all options.
 
+`mason trim` rebuilds `tessera_trimmed/` from the sources, kernels, references, guides and sweeps in `tessera/`. It also copies `config.yaml` for grading.
+Run it again after you change Tessera.
+
 ## Tasks
 
 A task file names a Tessera kernel, the agents, the workflows, the parameters, the target and the deadline.
@@ -56,6 +61,7 @@ The same format covers design space exploration and HLS implementation. Only the
 
 | File | The agent edits | Target |
 |---|---|---|
+| `tasks/mod_add_latency.yaml` | The same as `mod_mul_latency.yaml`, for a smaller kernel that builds in minutes | `[latency, area]` |
 | `tasks/mod_mul_latency.yaml` | `sweep.yaml`, inside the limits of `var_params` and `var_flags` | `[latency, area]` |
 | `tasks/mod_mul_reimpl.yaml` | The HLS headers `impl/*.h` of the kernel | `[area, latency]` with `tie: 3%` |
 
@@ -65,12 +71,14 @@ Mason minimizes the first target metric. The second metric breaks ties. The `dea
 
 ```yaml
 file_access:
-  policy: [common, impl, hls]          # files in policies/
+  policy: [common, impl]          # files in policies/
   read_only: [tessera/reference/field.py]
 ```
 
 Each policy in `policies/` grants `read_only` and `read_write` paths. `{kernel}` is the kernel folder in Tessera, and `{sweep}` is the trial sweep.
-Paths that start with `tessera/` use the trimmed copy. Mason mounts the task file and the approved files under `/ro` and prepares editable files under `/work`. Target headers start empty for implementation tasks. A submission sends only the read-write files. Files that no grant lists are not visible.
+Paths that start with `tessera/` use the trimmed copy. Paths that start with `vendor/` use the local manuals in `kb/vendor/`. Mason mounts the task file and the approved files under `/ro` and prepares editable files under `/work`. Target headers start empty for implementation tasks. Files that no grant lists are not visible.
+
+When the agent runs `mason submit`, Mason reads `sweep.yaml` from the workspace and grades it.
 
 ## Agents and workflows
 
@@ -93,7 +101,7 @@ Tasks that list `common` grant trial agents read-only access to [kb/guide.md](kb
 [kb/guardrails.md](kb/guardrails.md) in `/ro/kb/`.
 
 Agents write what they learned to `lessons.md` in the trial workspace. To share a lesson with later trials, copy it to a file in `kb/lessons/`.
-Then add `lessons` to the `policy` list of a task. To measure the effect, run the same task with and without this policy.
+Then add `kb/lessons/*.md` to the `read_only` list of a task. To measure the effect, run the same task with and without this line.
 
 [AGENTS.md](AGENTS.md) contains instructions for agents working on Mason itself.
 
@@ -105,18 +113,16 @@ The CLI passes one task path to `core.run`, which loads and validates the agents
 |---|---|
 | `mason/__main__.py` | The `mason` command |
 | `mason/core.py` | Runs and trials |
-| `mason/helpers.py` | Prepare a trusted Tessera copy with `trim()` |
+| `mason/helpers.py` | The trimmed Tessera copy and the paths of a run |
 | `mason/models/` | The task, agent, workflow and result formats, with their loaders |
 | `mason/agents/` | Agent execution, the `bwrap` sandbox and the network proxy |
 | `mason/agents/cli/` | One file for each agent CLI |
 | `mason/grading/` | Submission checks, scoring and final verification |
 | `mason/analyze.py` | The run summary |
 
-One resolved file access (`Access`) gives the sandbox mounts and the files that a submission sends.
+One resolved file access (`Access`) gives the read-only mounts of the sandbox and the editable files of the workspace.
 
-## Planned features
+## Current limits
 
-This release has the command-line help, the schemas, the public interfaces and the example files.
-`mason trim` rebuilds `tessera_trimmed/` from local Tessera sources, kernels, references, guides and sweeps. It copies the grading config and skips links in source folders and packaged examples.
-Run it again after you change Tessera. The `run` and `analyze` commands are still in development.
-Mason can run Claude sessions in the sandbox. `mason submit` grades sweep tasks. Implementation tasks, the final verification, Codex and run analysis are not available yet.
+- Mason runs only Claude sessions. Codex is not available yet.
+- Mason grades only `sweep.yaml`. An implementation task such as `mod_mul_reimpl.yaml` starts, but Mason rejects its submissions.

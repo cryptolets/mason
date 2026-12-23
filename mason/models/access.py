@@ -8,14 +8,14 @@ from typing import NamedTuple
 from pydantic import Field
 from typing_extensions import Annotated
 
-from mason.const import POLICY_DIR, ROOTS
+from mason.const import TRIMMED_DIR, VENDOR_DIR
 from mason.helpers import kernel_path
 from mason.models.base import Strict, read_yaml
 
 
 class Policy(Strict):
     """
-    Grants in policies/<name>.yaml as Mason-relative globs.
+    Grants in policies/<name>.yaml as globs. They start with tessera/, kb/ or vendor/.
     {kernel} is the kernel folder in Tessera and {sweep} is the trial sweep.
     """
     read_only: list[str] = []
@@ -31,57 +31,59 @@ class FileAccess(Policy):
 
 class Access(NamedTuple):
     """
-    Resolved file access of a task. Sandbox mounts and submission checks both use it.
+    The files that the agent can read and edit in one trial.
     """
-    read_only: set[Path]  # paths under /ro
+    read_only: dict[Path, Path]  # path under /ro -> host file
     read_write: set[Path]  # paths under /work
 
 
 @lru_cache(maxsize=None)
-def load_policy(name: str) -> Policy:
-    return Policy.model_validate(read_yaml(POLICY_DIR / f"{name}.yaml") or {})
+def load_policy(root: Path, name: str) -> Policy:
+    return Policy.model_validate(read_yaml(root / "policies" / f"{name}.yaml") or {})
 
 
-def expand_grant(grant: str, kernel: Path) -> set[Path]:
+def expand_grant(root: Path, grant: str, kernel: Path) -> dict[Path, Path]:
     """
     Replace {kernel} with the task's kernel directory and expand wildcards in one policy entry.
-    Return the matching file paths relative to the Mason root.
+    Return each matching path, for example kb/guide.md, with its host file.
     """
+    bases = {"tessera": root / TRIMMED_DIR.name, "kb": root / "kb", "vendor": VENDOR_DIR}
     pattern = Path(grant.replace("{kernel}", str(kernel)))
-    if len(pattern.parts) < 2 or pattern.parts[0] not in ROOTS or ".." in pattern.parts:
+    if len(pattern.parts) < 2 or pattern.parts[0] not in bases or ".." in pattern.parts:
         raise ValueError(f"Invalid file grant: {grant}")
 
-    root, *parts = pattern.parts
-    base = ROOTS[root]
-    files = set()
+    first, *parts = pattern.parts
+    base = bases[first]
+    files = {}
     for source in base.glob("/".join(parts)):
-        path = Path(root) / source.relative_to(base)
+        path = Path(first) / source.relative_to(base)
         if source.resolve() != source or any(part.startswith(".") for part in path.parts):
             raise ValueError(f"Invalid file grant: {path}")
         if source.is_file():
-            files.add(path)
+            files[path] = source
 
     if not files:
         raise ValueError(f"No files match {grant}")
     return files
 
 
-def resolve_access(kernel_name: str, file_access: FileAccess) -> Access:
+def resolve_access(root: Path, kernel_name: str, file_access: FileAccess) -> Access:
     """
     Merge policy and task grants. Read-write wins when a file appears in both.
+    root is the inputs folder of the run.
     """
     kernel = kernel_path(kernel_name)
 
-    policies = [load_policy(name) for name in file_access.policy] + [file_access]
-    read_only = set()
+    policies = [load_policy(root, name) for name in file_access.policy] + [file_access]
+    read_only = {}
     read_write = set()
     for policy in policies:
         for grant in policy.read_only:
-            read_only |= expand_grant(grant, kernel)
+            read_only.update(expand_grant(root, grant, kernel))
         for grant in policy.read_write:
             if grant == "{sweep}":
                 read_write.add(Path("sweep.yaml"))
             else:
-                read_write |= expand_grant(grant, kernel)
+                read_write |= set(expand_grant(root, grant, kernel))
 
-    return Access(read_only - read_write, read_write)
+    return Access({path: source for path, source in read_only.items() if path not in read_write}, read_write)

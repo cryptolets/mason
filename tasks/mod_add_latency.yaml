@@ -1,0 +1,49 @@
+# Tune the l1 modular adder sweep for the lowest latency. Area breaks ties.
+# This kernel builds in minutes, so use this task to try Mason.
+kernel: l1_mod_add
+file_access:
+  policy: [common, dse]
+  read_only:
+    - tessera/kernels/l1/l1_mod_add/README.md
+    - tessera/kernels/l1/l1_mod_add/impl/*.h
+    - tessera/kernels/l0/l0_int_add/README.md
+    - tessera/kernels/l0/l0_int_add/impl/*.h
+    - tessera/kernels/l0/l0_int_sub/README.md
+    - tessera/kernels/l0/l0_int_sub/impl/*.h
+agents: [claude_opus_high]
+workflows: [solo_dse]
+to: syn
+
+target: [latency, area]
+deadline: 30  # minutes for each trial
+
+# The agent cannot change the fixed settings
+fixed_params:
+  field: bn254_base
+  bitwidth: 254
+  tech_type: gf12_highperf
+  period: 1.0
+  ii: 1
+
+# The limits for what the agent can select in sweep.yaml
+var_params:
+  # The timing of blackboxed children: ratios for all of them, or exact times in ns for one
+  dep_period_ratio: {min: 0.0, max: 1.0}
+  dep_io_ratio: {min: 0.0, max: 1.0}
+  deps:
+    l0_int_add:
+      period: {min: 0.0, max: 1.0}
+      io_delay: {min: 0.0, max: 1.0}
+    l0_int_sub:
+      period: {min: 0.0, max: 1.0}
+      io_delay: {min: 0.0, max: 1.0}
+
+fixed_flags:
+  num_test_samples: 100  # for each design
+  power_activity: saif
+
+var_flags:
+  syn_passes: [1, 2]
+  bb_syn_metrics: [false, true]
+  blackbox:
+    l1_mod_add: [l0_int_add, l0_int_sub]
