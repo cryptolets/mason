@@ -10,6 +10,7 @@ from typing import Literal, Optional
 import yaml
 
 from mason.const import SWEEP_FILE, TRIMMED_DIR
+from mason.grading.feedback import save_feedback
 from mason.grading.sweep import check_sweep, write_full_sweep
 from mason.grading.tessera import analyze, best_design, build, read_score, save_designs
 from mason.helpers import inputs_dir
@@ -51,6 +52,12 @@ def run_and_score(trial_dir: Path, task: Task, deadline: float, threads: int, pr
         else:
             score = read_score(task, tessera_copy, results_dir, record)
             save_designs(task.kernel, tessera_copy, trial_dir / "designs", index)
+
+            if not task.metrics_only:
+                try:
+                    save_feedback(task.kernel, results_dir, trial_dir / "feedback" / str(index))
+                except OSError as error:
+                    logger.warning("Could not save feedback for submission %d: %s", index, error)
 
     logger.info("Submission %d: %s", index, score.status)
     submission = Submission(index=index, time=now, files=[SWEEP_FILE], minutes_left=minutes, score=score)

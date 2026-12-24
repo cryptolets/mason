@@ -72,12 +72,14 @@ def prepare_workspace(trial_dir: Path, task: Task, access: Access) -> None:
 
     runs/<run_id>/<agent>/<workflow>/<trial>/
     ├── workspace/   Files that the agent writes
+    ├── feedback/    Read-only details of each submission
     ├── home/        Private home directory for the agent CLI
     └── tmp/         Scratch files that Mason deletes after the trial
     """
     workspace = trial_dir / "workspace"
     workspace.mkdir()
     (trial_dir / "home").mkdir()
+    (trial_dir / "feedback").mkdir()
 
     for path in access.read_write:
         if path.is_absolute() or ".." in path.parts:
