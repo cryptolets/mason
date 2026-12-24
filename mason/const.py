@@ -21,6 +21,7 @@ INPUT_DIRS = ("workflows", "prompts", "policies", "kb", TRIMMED_DIR.name)
 # Paths inside the sandbox
 SANDBOX_WORK = Path("/work")
 SANDBOX_RO = Path("/ro")
+SANDBOX_FEEDBACK = Path("/feedback")
 SANDBOX_HOME = Path("/home/agent")
 SANDBOX_BIN = Path("/opt/bin")  # the agent CLI
 SANDBOX_RUN = Path("/run/mason")

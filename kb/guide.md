@@ -12,6 +12,7 @@ You work on one hardware design task in a sandbox.
 
 - `/work` is your workspace. You can edit only the files that the task gives you there.
 - `/ro` contains read-only inputs: Tessera guides, references and kernel files.
+- `/feedback` contains read-only feedback for your trial.
 - `/tmp` is scratch space. Mason deletes it when the trial ends.
 - Other files on the host are not visible to you.
 
@@ -82,6 +83,22 @@ The score has these fields:
 | `designs` | The parameters and metrics of each design. If a design failed, `failed` gives the stage. |
 | `best` | The best design in this submission |
 | `designs_skipped` | The number of designs that did not start before the deadline |
+
+After a build, look in `/feedback/<submission>/<kernel>/` for the target or a child kernel.
+Use `designs.json` to compare designs. Open the design’s hash directory for more detail.
+
+| Path | What to look for |
+|---|---|
+| `design.yaml`, `status.yaml` | Design settings and stage results |
+| `package/manifest.yaml` | Child designs, ports and measurements |
+| `logs/` | Catapult, RTL simulation and DC messages, including expected and actual outputs |
+| `reports/metrics.csv`, `reports/ccore.rpt` | HLS estimates and component costs |
+| `reports/dc/timing_summary.json` | Timing across synthesis passes |
+| `reports/dc/pass_<N>/` | Timing paths, area by module, resources, power and quality of results |
+
+The files depend on which stages ran. Mason copies YAML, CSV and timing summaries unchanged.
+In logs and text reports, `[REDACTED]` marks hidden information.
+All roles in your trial can read earlier submissions. Tasks with `metrics_only: true` publish no files.
 
 ## Lessons
 

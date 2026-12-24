@@ -5,8 +5,8 @@ import sys
 from pathlib import Path
 
 from mason.agents.cli import Cli
-from mason.const import (PROXY_PORT, ROOT_DIR, SANDBOX_BIN, SANDBOX_HOME, SANDBOX_RO, SANDBOX_RUN, SANDBOX_WORK,
-                         TASK_COPY)
+from mason.const import (PROXY_PORT, ROOT_DIR, SANDBOX_BIN, SANDBOX_FEEDBACK, SANDBOX_HOME,
+                         SANDBOX_RO, SANDBOX_RUN, SANDBOX_WORK, TASK_COPY)
 from mason.models.access import Access
 
 VENV = Path(sys.prefix)  # contains the mason command
@@ -60,6 +60,7 @@ def trial_argv(access: Access, trial_dir: Path, sockets: Path, cli: Cli, command
     """
     read_only = {source: SANDBOX_RO / path for path, source in access.read_only.items()}
     read_only[trial_dir.parents[2] / TASK_COPY] = SANDBOX_RO / TASK_COPY
+    read_only[trial_dir / "feedback"] = SANDBOX_FEEDBACK
     read_only[sockets] = SANDBOX_RUN
     read_only[cli.program] = SANDBOX_BIN / cli.name
 
