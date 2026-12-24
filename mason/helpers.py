@@ -26,21 +26,46 @@ def set_aside(path: Path) -> None:
     path.rename(dest)
 
 
-def clean(run_id: str) -> tuple[int, int]:
+def save_design_files(tessera_copy: Path) -> None:
     """
-    Delete the Tessera build of each submission in a run. Keep the scores, logs and final builds.
-    Return the number of builds and their size in bytes.
+    Save each design's logs, reports and settings in the submission folder.
+    """
+    submission = tessera_copy.parent
+    build = tessera_copy / "build"
+
+    for design in build.glob("*/*"):
+        key = design.relative_to(build)
+
+        for name in ("logs", "reports"):
+            source = design / name
+            if source.is_dir():
+                shutil.copytree(source, submission / name / key, dirs_exist_ok=True)
+
+        settings = design / "design.yaml"
+        if settings.is_file():
+            reports = submission / "reports" / key
+            reports.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(settings, reports / settings.name)
+
+
+def clean(run_id: str) -> int:
+    """
+    Save the design files and return the number of submission builds removed.
     """
     run_dir = RUNS_DIR / run_id
     if not run_dir.is_dir():
         raise ValueError(f"unknown run: {run_id}")
 
     builds = list(run_dir.glob("*/*/*/submissions/*/tessera"))
-    size = 0
+
+    # Finish all copies first so a failed copy leaves every build intact.
     for build in builds:
-        size += sum(path.lstat().st_size for path in build.rglob("*"))
+        save_design_files(build)
+
+    for build in builds:
         shutil.rmtree(build)
-    return len(builds), size
+
+    return len(builds)
 
 
 def trim(src: Path = TESSERA_DIR, dest: Path = TRIMMED_DIR) -> None:
