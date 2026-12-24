@@ -124,14 +124,14 @@ def clean(run_id):
     """
     Host: delete the submission builds of a run to free disk space.
 
-    Keep the scores, logs, transcripts and the final build of each winner. Make sure that the
-    run is not active.
+    Keep the scores, transcripts and the final build of each winner. For each submitted design,
+    keep the logs, reports and design.yaml. Make sure that the run is not active.
     """
     try:
-        count, size = helpers.clean(run_id)
-    except ValueError as e:
+        count = helpers.clean(run_id)
+    except (OSError, ValueError) as e:
         raise click.ClickException(str(e)) from e
-    click.echo(f"Deleted {count} builds from run {run_id} ({size / 1e6:.0f} MB)")
+    click.echo(f"Deleted {count} builds from run {run_id}")
 
 
 def main():

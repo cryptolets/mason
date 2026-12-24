@@ -37,7 +37,7 @@ mason run --task tasks/mod_mul_latency.yaml --trials 2 --jobs 2 -t 8 -p 2
 mason run --resume <run_id>    # continue a stopped run
 mason submit                   # in the sandbox: grade /work and print the score
 mason analyze <run_id>         # compare agents; add --trials, --submissions or --csv FILE
-mason clean <run_id>           # delete the submission builds; keep the scores and final builds
+mason clean <run_id>           # delete the submission builds; keep the logs, reports and final builds
 ```
 
 | Option | Meaning |
@@ -53,6 +53,17 @@ Use `mason <command> -h` to see all options.
 
 `mason trim` rebuilds `tessera_trimmed/` from the sources, kernels, references, guides and sweeps in `tessera/`. It also copies `config.yaml` for grading.
 Run it again after you change Tessera.
+
+`mason clean` deletes the Tessera copy of each submission to free disk space. You can still find out why a design lost, because Mason keeps these files in `runs/<run_id>/<agent>/<workflow>/<trial>/submissions/<n>/`:
+
+| Path | Contents |
+|---|---|
+| `run.log`, `run.json`, `designs.json`, `submission.json`, `sweep.yaml` | The sweep, its log and its scores |
+| `logs/<kernel>/<design>/` | The tool logs of one design |
+| `reports/<kernel>/<design>/` | The reports of one design and its settings in `design.yaml` |
+
+The other files of the trial stay as they are, and this includes the complete build in `final/`. RTL and netlists of the submissions go away.
+If Mason cannot save a file, it deletes no builds. Correct the problem and run the command again.
 
 ## Tasks
 
