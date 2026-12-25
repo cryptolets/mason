@@ -4,50 +4,56 @@ What Mason needs from every agent CLI.
 import shutil
 from pathlib import Path
 
-from mason.const import ENV_FILE
 from mason.models.agent import Agent
 from mason.models.results import Tokens
 
 
-def read_auth_token(name: str) -> str:
-    if ENV_FILE.is_file():
-        for line in ENV_FILE.read_text().splitlines():
-            key, _, value = line.partition("=")
-            if key.strip() == name and value.strip():
-                return value.strip()
-    raise ValueError(f"Set {name} in .env")
+class LoginError(ValueError):
+    """
+    The agent cannot start with the current login.
+    """
 
 
 class Cli:
     """
-    What Mason needs to know about a CLI. Create it before a run to find a missing program or auth token.
+    Check the CLI before a run. Each trial prepares its own writable mounts.
     """
     name: str
-    hosts: list[str]  # reachable through the proxy; the run log shows refused hosts
-    auth_token_name: str  # variable in .env
+    hosts: list[str]
+    auth_error = "The authentication token is missing or invalid."
 
     def __init__(self):
+        """
+        Find the CLI executable and set up its sandbox mounts.
+        """
         program = shutil.which(self.name)
         if program is None:
             raise ValueError(f"Install the {self.name} CLI")
 
         self.program = Path(program).resolve()
-        self.auth_token = read_auth_token(self.auth_token_name)
+        self.programs = {self.program: self.name}
+        self.mounts: dict[Path, Path] = {}
 
     def command(self, agent: Agent, prompt: str) -> list[str]:
         """
-        Return the command that runs one session without questions and prints JSON lines.
+        Build the command for one non-interactive session that prints JSON lines.
         """
         raise NotImplementedError
 
     def env(self, seconds: float) -> dict[str, str]:
         """
-        Return the variables for a session that can last the given number of seconds.
+        Return the environment variables the CLI needs for this session.
+        """
+        raise NotImplementedError
+
+    def redact(self, text: str) -> str:
+        """
+        Hide credentials before Mason saves the agent's output.
         """
         raise NotImplementedError
 
     def tokens(self, transcript: Path) -> Tokens:
         """
-        Count the tokens of one session.
+        Read the session's token counts from its transcript.
         """
         raise NotImplementedError

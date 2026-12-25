@@ -1,6 +1,7 @@
 """
 The bwrap sandbox of one trial.
 """
+import ssl
 import sys
 from pathlib import Path
 
@@ -11,8 +12,7 @@ from mason.models.access import Access
 
 VENV = Path(sys.prefix)  # contains the mason command
 
-# Start the sandbox with only these variables and the auth token of its CLI.
-# Pass them with subprocess env=. Other users can read a command line, but not the environment.
+# Keep the host environment outside the sandbox.
 SANDBOX_ENV = {
     "HOME": str(SANDBOX_HOME),
     "PATH": f"{VENV}/bin:/usr/bin",
@@ -29,6 +29,11 @@ BASE = [
     "--proc", "/proc",                   # Process information for the sandbox only
     "--dev", "/dev",                     # Basic devices, for example /dev/null and /dev/urandom
 ]
+
+# Give clients the public trust roots without mounting the host's /etc.
+CA_BUNDLE = ssl.get_default_verify_paths().cafile
+if CA_BUNDLE:
+    BASE += ["--ro-bind", str(Path(CA_BUNDLE).resolve()), "/etc/ssl/cert.pem"]
 
 
 def bwrap_argv(command: list[str], read_only: dict[Path, Path], read_write: dict[Path, Path],
@@ -62,7 +67,8 @@ def trial_argv(access: Access, trial_dir: Path, sockets: Path, cli: Cli, command
     read_only[trial_dir.parents[2] / TASK_COPY] = SANDBOX_RO / TASK_COPY
     read_only[trial_dir / "feedback"] = SANDBOX_FEEDBACK
     read_only[sockets] = SANDBOX_RUN
-    read_only[cli.program] = SANDBOX_BIN / cli.name
+    for program, name in cli.programs.items():
+        read_only[program] = SANDBOX_BIN / name
 
     # The mason command contains host paths, so its files keep the same paths in the sandbox.
     for path in (VENV, ROOT_DIR / "mason"):
@@ -75,6 +81,7 @@ def trial_argv(access: Access, trial_dir: Path, sockets: Path, cli: Cli, command
             trial_dir / "workspace": SANDBOX_WORK,
             trial_dir / "tmp": Path("/tmp"),
             trial_dir / "home": SANDBOX_HOME,
+            **cli.mounts,
         },
         cwd=SANDBOX_WORK,
     )

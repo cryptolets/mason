@@ -1,4 +1,3 @@
 # Agents that a task can select by name: a CLI, a model and an effort.
 claude_opus_high: {cli: claude, model: claude-opus-5-5, effort: high}
-codex_high:       {cli: codex,  model: "<codex model id>", effort: high}
-scripted:         {cli: scripted}  # no model, for tests
+codex_high:       {cli: codex,  model: gpt-6.2-sol, effort: high}

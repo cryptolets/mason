@@ -3,9 +3,10 @@ Claude Code with a subscription auth token.
 """
 import json
 from pathlib import Path
+from typing import Optional
 
-from mason.agents.cli.base import Cli
-from mason.const import SANDBOX_BIN
+from mason.agents.cli.base import Cli, LoginError
+from mason.const import SANDBOX_BIN, SECRETS_DIR
 from mason.models.agent import Agent
 from mason.models.results import Tokens
 
@@ -15,14 +16,23 @@ class Claude(Cli):
     hosts = ["api.anthropic.com", "platform.claude.com"]
     auth_token_name = "CLAUDE_CODE_OAUTH_TOKEN"
 
+    def __init__(self, tmp: Optional[Path] = None, end: Optional[float] = None):
+        super().__init__()
+        path = SECRETS_DIR / "claude.token"
+        self.auth_token = path.read_text().strip() if path.is_file() else ""
+        if not self.auth_token:
+            raise LoginError(f"{self.name}: {self.auth_error}")
+
     def command(self, agent: Agent, prompt: str) -> list[str]:
         return [
-            str(SANDBOX_BIN / self.name), "-p", prompt,
-            "--model", agent.model,
-            "--effort", agent.effort,
-            "--output-format", "stream-json", "--verbose",
-            "--dangerously-skip-permissions",  # the sandbox sets the limits
-            "--tools", "Bash,Read,Edit,Write,Glob,Grep",  # no web tools or subagents
+            str(SANDBOX_BIN / self.name),
+            "-p", prompt,  # Run one prompt without the interactive UI.
+            "--model", agent.model,  # Use the trial model.
+            "--effort", agent.effort,  # Set reasoning effort.
+            "--output-format", "stream-json",  # Stream events for the transcript.
+            "--verbose",  # Claude requires this for streaming in print mode.
+            "--dangerously-skip-permissions",  # Bubblewrap enforces the trial limits.
+            "--tools", "Bash,Read,Edit,Write,Glob,Grep",  # Exclude web tools and subagents.
         ]
 
     def env(self, seconds: float) -> dict[str, str]:
@@ -35,15 +45,16 @@ class Claude(Cli):
             "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
         }
 
+    def redact(self, text: str) -> str:
+        return text.replace(self.auth_token, "[REDACTED]")
+
     def tokens(self, transcript: Path) -> Tokens:
         usage = None
         with transcript.open() as f:
             for line in f:
-                # The deadline can cut the last line.
-                if line.endswith("}\n"):
-                    event = json.loads(line)
-                    if event["type"] == "result":
-                        usage = event["usage"]
+                event = json.loads(line)
+                if event["type"] == "result":
+                    usage = event["usage"]
 
         # Only the final event has exact counts. A stopped session does not send it.
         if usage is None:

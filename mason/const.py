@@ -10,7 +10,7 @@ TESSERA_DIR = ROOT_DIR / "tessera"
 TRIMMED_DIR = ROOT_DIR / "tessera_trimmed"  # trusted copy that grading uses
 VENDOR_DIR = ROOT_DIR / "kb" / "vendor"  # local manuals; runs do not copy them
 RUNS_DIR = ROOT_DIR / "runs"
-ENV_FILE = ROOT_DIR / ".env"  # auth tokens
+SECRETS_DIR = ROOT_DIR / ".secrets"
 TASK_COPY = "task.yaml"  # the task file as the run started, in the run folder and /ro
 
 # Each run copies these to inputs/ in its folder and reads only the copies.
