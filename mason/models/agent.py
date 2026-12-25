@@ -2,9 +2,8 @@
 Agents: a CLI with a model and an effort.
 """
 from pathlib import Path
-from typing import Literal, Optional
 
-from pydantic import model_validator
+from pydantic import Field
 
 from mason.const import AGENTS_FILE
 from mason.models.base import Strict, read_yaml
@@ -14,15 +13,9 @@ class Agent(Strict):
     """
     Every role of a trial uses the same agent.
     """
-    cli: Literal["claude", "codex", "scripted"]
-    model: Optional[str] = None
-    effort: Optional[str] = None
-
-    @model_validator(mode="after")
-    def check(self):
-        if self.cli != "scripted" and not (self.model and self.effort):
-            raise ValueError(f"cli {self.cli} needs a model and an effort")
-        return self
+    cli: str
+    model: str = Field(min_length=1)
+    effort: str = Field(min_length=1)
 
 
 def load_agents(root: Path) -> dict[str, Agent]:

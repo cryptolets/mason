@@ -5,3 +5,4 @@ runs/
 tessera_trimmed/
 vendor/
 .env
+/.secrets

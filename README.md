@@ -13,15 +13,38 @@ cp <path-to>/config.yaml tessera/config.yaml
 ./setup.sh
 ```
 
-Mason uses your Claude subscription to run agents. Create one token for Mason:
+### Subscription login
+
+Set up only the CLIs your task uses. Run these commands from the Mason root.
 
 ```bash
-cp .env.template .env
-chmod 600 .env
-claude setup-token             # copy the token into .env
+mkdir -p .secrets
+chmod 700 .secrets
 ```
 
-The token lasts one year and works like a password. Git ignores `.env`.
+**Claude Code** — Run `claude setup-token` or use the token from your existing Mason `.env`.
+Save only the token value in `.secrets/claude.token`. Omit the `CLAUDE_CODE_OAUTH_TOKEN=` prefix.
+Run `chmod 600 .secrets/claude.token`.
+
+**Codex** — Sign in with ChatGPT. Use a separate login for Mason.
+
+```bash
+mkdir -p .secrets/codex
+env CODEX_HOME="$PWD/.secrets/codex" codex login --device-auth -c 'cli_auth_credentials_store="file"'
+env CODEX_HOME="$PWD/.secrets/codex" codex login status
+```
+
+Each Codex trial gets a writable copy of `auth.json`. Roles share this copy until the trial ends.
+Mason deletes the copy and leaves the original unchanged. Concurrent trials can conflict when Codex renews a token.
+If renewal fails, sign in again and resume the run.
+
+Git ignores `.secrets`. Keep it outside task inputs. Commands inside a trial can read that trial’s credentials.
+Use trusted tasks and review transcripts before sharing them.
+
+To compare both agents, set `agents: [claude_opus_high, codex_high]` in your task.
+Choose models available on your plans in [agents.yaml](agents.yaml).
+
+### Tessera
 
 Tessera is a git submodule in `tessera/`, pinned to one commit. To move the pin, check out a new commit in `tessera/`, then commit the `tessera` path in Mason.
 
@@ -133,7 +156,10 @@ The CLI passes one task path to `core.run`, which loads and validates the agents
 
 One resolved file access (`Access`) gives the read-only mounts of the sandbox and the editable files of the workspace.
 
+To add a CLI, subclass `Cli` in `mason/agents/cli/` and register it in `CLIS`.
+The adapter checks login, lists proxy hosts, prepares private mounts and supplies the command and environment.
+It also masks credentials and reads token counts from the transcript.
+
 ## Current limits
 
-- Mason runs only Claude sessions. Codex is not available yet.
 - Mason grades only `sweep.yaml`. An implementation task such as `mod_mul_reimpl.yaml` starts, but Mason rejects its submissions.

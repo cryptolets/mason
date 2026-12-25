@@ -62,14 +62,16 @@ def run_agent(agent: Agent, role: str, choices: list[str], cli: Cli, trial_dir: 
     with out, errors, process:
         timer.start()
         for line in process.stdout:
-            out.write(line.replace(cli.auth_token, "[REDACTED]"))
+            # The deadline can cut the last JSON event in half.
+            if line.endswith("\n"):
+                out.write(cli.redact(line))
         process.wait()
         timer.cancel()
 
         interrupted = process.returncode != 0 and time.time() < deadline
         if interrupted:
             errors.seek(0)
-            message = errors.read().replace(cli.auth_token, "[REDACTED]")[-500:]
+            message = cli.redact(errors.read())[-500:]
             logger.warning("Session %s stopped with exit code %d. See %s. %s",
                            role, process.returncode, transcript, message)
 

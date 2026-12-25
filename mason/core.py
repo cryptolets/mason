@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 import yaml
 
 from mason.agents.agent import run_agent
-from mason.agents.cli import Cli, load_cli
+from mason.agents.cli import load_cli
 from mason.agents.proxy import proxy
 from mason.const import (AGENTS_FILE, FINISH, INPUT_DIRS, INPUTS, LOG_FORMAT, ROOT_DIR, RUNS_DIR, TASK_COPY,
                          TRIMMED_DIR)
@@ -29,7 +29,7 @@ from mason.models.workflow import Workflow, load_workflow
 logger = logging.getLogger('mason')
 
 
-def load_run(root: Path, task_file: Path) -> tuple[Task, dict[str, Agent], dict[str, Workflow], dict[str, Cli]]:
+def load_run(root: Path, task_file: Path) -> tuple[Task, dict[str, Agent], dict[str, Workflow]]:
     """
     Load a task with its agents, workflows and CLIs. root is Mason or the inputs of a run.
     """
@@ -37,8 +37,11 @@ def load_run(root: Path, task_file: Path) -> tuple[Task, dict[str, Agent], dict[
     logger.debug("Loading task %s", task_file)
     task = load_task(root, task_file, set(agents))
     workflows = {name: load_workflow(root, name) for name in task.workflows}
-    clis = {name: load_cli(agents[name].cli) for name in task.agents}
-    return task, agents, workflows, clis
+
+    for name in task.agents:
+        load_cli(agents[name].cli)
+
+    return task, agents, workflows
 
 
 def setup_run(task_file: Path, trials: int, jobs: int, threads: int, procs: int) -> Path:
@@ -107,7 +110,7 @@ def verify_trial(trial_dir: Path, task: Task, result: TrialResult, threads: int,
     return result
 
 
-def run_trial(trial_dir: Path, task_name: str, task: Task, agent: Agent, workflow: Workflow, cli: Cli,
+def run_trial(trial_dir: Path, task_name: str, task: Task, agent: Agent, workflow: Workflow,
               threads: int, procs: int) -> TrialResult:
     """
     Run one agent in runs/<run_id>/<agent>/<workflow>/<trial>/ and verify its best submission.
@@ -128,32 +131,34 @@ def run_trial(trial_dir: Path, task_name: str, task: Task, agent: Agent, workflo
         prepare_workspace(trial_dir, task, access)
 
         # Linux limits socket paths to 108 bytes. A trial path can be longer.
-        tmp = TemporaryDirectory(prefix="mason-")
-        sockets = Path(tmp.name)
-        network = proxy(sockets, cli.hosts, trial_id)
-        grading = server.serve(sockets, trial_dir, task, end, threads, procs)
+        with TemporaryDirectory(prefix="mason-") as tmp:
+            cli = load_cli(agent.cli, Path(tmp))
+            sockets = Path(tmp) / "sockets"
+            sockets.mkdir()
+            network = proxy(sockets, cli.hosts, trial_id)
+            grading = server.serve(sockets, trial_dir, task, end, threads, procs)
 
-        with tmp, network, grading as submissions:
-            role = next(iter(workflow))
-            while time.time() < end:
-                session = run_agent(agent, role, workflow[role], cli, trial_dir, sockets, access, end)
-                # A workflow can revisit a role. Keep each visit's token counts.
-                sessions[f"{len(sessions) + 1}-{role}"] = session.tokens
+            with network, grading as submissions:
+                role = next(iter(workflow))
+                while time.time() < end:
+                    session = run_agent(agent, role, workflow[role], cli, trial_dir, sockets, access, end)
+                    # A workflow can revisit a role. Keep each visit's token counts.
+                    sessions[f"{len(sessions) + 1}-{role}"] = session.tokens
 
-                if session.interrupted:
-                    outcome = "interrupted"
-                    break
+                    if session.interrupted:
+                        outcome = "interrupted"
+                        break
 
-                # The agent only chooses when the workflow branches.
-                choices = workflow[role]
-                choice = choices[0] if len(choices) == 1 else session.next_role
-                if choice not in choices:
-                    logger.warning("Trial %s stopped after an invalid role choice", trial_id)
-                    outcome = "interrupted"
-                    break
-                if choice == FINISH:
-                    break
-                role = choice
+                    # The agent only chooses when the workflow branches.
+                    choices = workflow[role]
+                    choice = choices[0] if len(choices) == 1 else session.next_role
+                    if choice not in choices:
+                        logger.warning("Trial %s stopped after an invalid role choice", trial_id)
+                        outcome = "interrupted"
+                        break
+                    if choice == FINISH:
+                        break
+                    role = choice
 
         # Let grading finish before ranking. A winner stays interrupted until verify_trial finishes.
         if submissions and outcome != "interrupted":
@@ -181,7 +186,7 @@ def run_trials(run_dir: Path) -> None:
     Run each trial of a run that is not finished, up to jobs trials at once.
     """
     config = yaml.safe_load((run_dir / "config.yaml").read_text())
-    task, agents, workflows, clis = load_run(run_dir / INPUTS, run_dir / TASK_COPY)
+    task, agents, workflows = load_run(run_dir / INPUTS, run_dir / TASK_COPY)
 
     # Keep each trial's thread budget fixed as other trials finish.
     budget = config["threads"] // config["jobs"], config["procs"]
@@ -208,7 +213,7 @@ def run_trials(run_dir: Path) -> None:
                         set_aside(trial_dir)
                     trial_dir.mkdir(parents=True)
                     pending.append(pool.submit(run_trial, trial_dir, config["task"], task, agents[agent],
-                                               workflows[workflow], clis[agent], *budget))
+                                               workflows[workflow], *budget))
 
             # Log each result as soon as it arrives, even if earlier trials are still running.
             for future in as_completed(pending):
