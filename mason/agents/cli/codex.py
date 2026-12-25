@@ -1,13 +1,15 @@
 """
 Codex with a ChatGPT subscription.
 """
+import base64
+import fcntl
 import json
 import os
-import shutil
+import subprocess
 from pathlib import Path
 from typing import Optional
 
-from mason.agents.cli.base import Cli
+from mason.agents.cli.base import Cli, LoginError
 from mason.const import SANDBOX_BIN, SANDBOX_HOME, SECRETS_DIR
 from mason.models.agent import Agent
 from mason.models.results import Tokens
@@ -17,9 +19,9 @@ HOME = SANDBOX_HOME / ".codex"
 
 class Codex(Cli):
     name = "codex"
-    hosts = ["chatgpt.com", "auth.openai.com"]
+    hosts = ["chatgpt.com"]
 
-    def __init__(self, tmp: Optional[Path] = None):
+    def __init__(self, tmp: Optional[Path] = None, end: Optional[float] = None):
         super().__init__()
         # Standalone Codex installs its tool host beside the main executable.
         for name in ("codex-code-mode-host", "codex-exec-server"):
@@ -27,31 +29,76 @@ class Codex(Cli):
             if helper.is_file():
                 self.programs[helper] = name
 
-        self.auth = SECRETS_DIR / "codex/auth.json"
-        self.secrets = self.credentials(self.auth)
+        auth = self.credentials(SECRETS_DIR / "codex", end)
+        tokens = auth["tokens"]
+        # Only the host can renew the login. Codex expects this field in trial copies.
+        tokens["refresh_token"] = "unavailable"
+        self.secrets = {tokens[key] for key in ("access_token", "id_token", "account_id") if tokens.get(key)}
+
         if tmp is not None:
             home = tmp / "codex"
             home.mkdir(mode=0o700)
-            shutil.copyfile(self.auth, home / "auth.json")
-            self.auth = home / "auth.json"
-            self.auth.chmod(0o600)
+            path = home / "auth.json"
+            path.write_text(json.dumps(auth))
+            path.chmod(0o600)
             self.mounts = {home: HOME}
 
+    @staticmethod
+    def refresh(home: Path) -> None:
+        """
+        Ask Codex to renew Mason's login and save it on the host.
+        """
+        messages = [
+            {"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "mason", "version": "1"}}},
+            {"method": "initialized"},
+            {"id": 2, "method": "account/read", "params": {"refreshToken": True}},
+        ]
+        command = ["timeout", "45", "codex", "app-server", "-c", 'cli_auth_credentials_store="file"']
+        env = dict(os.environ, CODEX_HOME=str(home))
+        with subprocess.Popen(command, cwd=home, env=env, text=True, stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
+            # Keep stdin open until Codex finishes saving the new credentials.
+            process.stdin.writelines(json.dumps(message) + "\n" for message in messages)
+            process.stdin.flush()
+            for line in process.stdout:
+                if json.loads(line).get("id") == 2:
+                    break
+
     @classmethod
-    def credentials(cls, path: Path) -> set[str]:
+    def read_login(cls, path: Path) -> tuple[dict, int]:
         """
-        Read the ChatGPT login values that Mason must hide in transcripts.
+        Read the host login and the expiration time in its access token.
         """
-        # The trial can replace auth.json with a link or a pipe.
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(fd) as f:
-            data = json.load(f)
+        auth = json.loads(path.read_text())
+        tokens = auth.get("tokens") or {}
+        if auth.get("OPENAI_API_KEY") or not tokens.get("access_token"):
+            raise LoginError(f"{cls.name}: {cls.auth_error}")
 
-        tokens = data.get("tokens") or {}
-        if data.get("OPENAI_API_KEY") or not tokens.get("access_token"):
-            raise ValueError(f"{cls.name}: {cls.auth_error}")
+        payload = tokens["access_token"].split(".")[1]
+        expiry = json.loads(base64.urlsafe_b64decode(payload + "==="))["exp"]
+        return auth, expiry
 
-        return {value for value in tokens.values() if isinstance(value, str) and value}
+    @classmethod
+    def credentials(cls, home: Path, end: Optional[float]) -> dict:
+        """
+        Renew the host login only if it cannot cover the trial and Codex's five-minute buffer.
+        """
+        path = home / "auth.json"
+        if not path.is_file():
+            raise LoginError(f"{cls.name}: {cls.auth_error}")
+
+        # Codex replaces auth.json during refresh. Lock a separate file across Mason runs.
+        with (home / "mason.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            auth, expiry = cls.read_login(path)
+            if end is None or expiry > end + 300:
+                return auth
+
+            cls.refresh(home)
+            auth, expiry = cls.read_login(path)
+            if expiry <= end + 300:
+                raise LoginError("Codex login expires too soon. Sign in again or shorten the trial.")
+            return auth
 
     def command(self, agent: Agent, prompt: str) -> list[str]:
         return [
@@ -78,11 +125,6 @@ class Codex(Cli):
         return {"CODEX_HOME": str(HOME)}
 
     def redact(self, text: str) -> str:
-        # Retain the old tokens too, since a transcript may quote either login.
-        try:
-            self.secrets.update(self.credentials(self.auth))
-        except (OSError, ValueError):
-            pass
         for secret in self.secrets:
             text = text.replace(secret, "[REDACTED]")
         return text

@@ -8,6 +8,12 @@ from mason.models.agent import Agent
 from mason.models.results import Tokens
 
 
+class LoginError(ValueError):
+    """
+    The agent cannot start with the current login.
+    """
+
+
 class Cli:
     """
     Check the CLI before a run. Each trial prepares its own writable mounts.

@@ -15,6 +15,7 @@ import yaml
 
 from mason.agents.agent import run_agent
 from mason.agents.cli import load_cli
+from mason.agents.cli.base import LoginError
 from mason.agents.proxy import proxy
 from mason.const import (AGENTS_FILE, FINISH, INPUT_DIRS, INPUTS, LOG_FORMAT, ROOT_DIR, RUNS_DIR, TASK_COPY,
                          TRIMMED_DIR)
@@ -132,7 +133,7 @@ def run_trial(trial_dir: Path, task_name: str, task: Task, agent: Agent, workflo
 
         # Linux limits socket paths to 108 bytes. A trial path can be longer.
         with TemporaryDirectory(prefix="mason-") as tmp:
-            cli = load_cli(agent.cli, Path(tmp))
+            cli = load_cli(agent.cli, Path(tmp), end)
             sockets = Path(tmp) / "sockets"
             sockets.mkdir()
             network = proxy(sockets, cli.hosts, trial_id)
@@ -164,6 +165,9 @@ def run_trial(trial_dir: Path, task_name: str, task: Task, agent: Agent, workflo
         if submissions and outcome != "interrupted":
             winner = grader.select(task, submissions, trial_dir)
             outcome = "interrupted" if winner else "failed"
+    except LoginError as error:
+        logger.warning("Trial %s stopped during login. %s", trial_id, error)
+        outcome = "interrupted"
     except OSError:
         logger.warning("Trial %s stopped after an I/O error", trial_id)
         outcome = "interrupted"

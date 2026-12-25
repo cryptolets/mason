@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Optional
 
-from mason.agents.cli.base import Cli
+from mason.agents.cli.base import Cli, LoginError
 from mason.const import SANDBOX_BIN, SECRETS_DIR
 from mason.models.agent import Agent
 from mason.models.results import Tokens
@@ -16,12 +16,12 @@ class Claude(Cli):
     hosts = ["api.anthropic.com", "platform.claude.com"]
     auth_token_name = "CLAUDE_CODE_OAUTH_TOKEN"
 
-    def __init__(self, tmp: Optional[Path] = None):
+    def __init__(self, tmp: Optional[Path] = None, end: Optional[float] = None):
         super().__init__()
         path = SECRETS_DIR / "claude.token"
         self.auth_token = path.read_text().strip() if path.is_file() else ""
         if not self.auth_token:
-            raise ValueError(f"{self.name}: {self.auth_error}")
+            raise LoginError(f"{self.name}: {self.auth_error}")
 
     def command(self, agent: Agent, prompt: str) -> list[str]:
         return [

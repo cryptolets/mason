@@ -34,9 +34,9 @@ env CODEX_HOME="$PWD/.secrets/codex" codex login --device-auth -c 'cli_auth_cred
 env CODEX_HOME="$PWD/.secrets/codex" codex login status
 ```
 
-Each Codex trial gets a writable copy of `auth.json`. Roles share this copy until the trial ends.
-Mason deletes the copy and leaves the original unchanged. Concurrent trials can conflict when Codex renews a token.
-If renewal fails, sign in again and resume the run.
+Before each trial, Mason checks that the access token covers the deadline plus five minutes.
+If needed, Mason asks Codex to renew the login on the host. Only one trial can renew it at a time.
+Each trial gets a temporary login without the real refresh token. If renewal fails, sign in again and resume the run.
 
 Git ignores `.secrets`. Keep it outside task inputs. Commands inside a trial can read that trial’s credentials.
 Use trusted tasks and review transcripts before sharing them.
