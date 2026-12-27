@@ -12,6 +12,7 @@ from typing import Iterator
 
 from mason.const import SUBMIT_SOCKET
 from mason.grading.grader import run_and_score
+from mason.models.access import Access
 from mason.models.results import Score, Submission
 from mason.models.task import Task
 
@@ -32,7 +33,7 @@ class Handler(StreamRequestHandler):
 
 
 @contextmanager
-def serve(sockets: Path, trial_dir: Path, task: Task, deadline: float,
+def serve(sockets: Path, trial_dir: Path, task: Task, access: Access, deadline: float,
           threads: int, procs: int) -> Iterator[list[Submission]]:
     """
     Serve sockets/submit.sock while a trial runs and yield the list of submissions.
@@ -40,7 +41,7 @@ def serve(sockets: Path, trial_dir: Path, task: Task, deadline: float,
     """
     with UnixStreamServer(str(sockets / SUBMIT_SOCKET.name), Handler) as server:
         server.submissions = []
-        server.run_and_score = partial(run_and_score, trial_dir, task, deadline, threads, procs)
+        server.run_and_score = partial(run_and_score, trial_dir, task, access, deadline, threads, procs)
 
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:

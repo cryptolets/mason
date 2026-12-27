@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Optional
 
 from mason.const import SWEEP_FILE
+from mason.helpers import kernel_path
+from mason.models.base import read_yaml
 from mason.models.results import Score
 from mason.models.task import Task
 
@@ -19,7 +21,10 @@ logger = logging.getLogger('mason')
 TESSERA = [sys.executable, "-m", "tessera"]
 
 # Only these log messages go to the agent. Others can contain host paths or the private seed.
-SWEEP_ERROR = re.compile(r"^(?:  Value error, (.*?) \[type=.*|ValueError: (.*))$", re.MULTILINE)
+SWEEP_ERROR = re.compile(
+    r"^(sweep[\w.]*|flags[\w.]*|variants[\w.]*)\n  (?:Value error, )?(.*?) \[type="
+    r"|^  Value error, (.*?) \[type=|^ValueError: (.*)$", re.MULTILINE
+)
 SWEEP_WARNING = re.compile(r"\[WARNING\] (Skipped \d+ design.*|.* no effect)$", re.MULTILINE)
 
 
@@ -61,9 +66,9 @@ def analyze(kernel: str, tessera_dir: Path, *options: str) -> list[dict]:
     return json.loads(result.stdout)
 
 
-def best_design(task: Task, tessera_dir: Path, *options: str) -> Optional[str]:
+def group_winners(task: Task, tessera_dir: Path, *options: str) -> list[str]:
     """
-    Return the name of the best design for the task target, or None if no design is correct and meets timing.
+    Tessera selects one winner per kernel_key group that has a qualifying design.
     """
     rule = ["--best", task.target[0]]
     if task.tie:
@@ -72,7 +77,17 @@ def best_design(task: Task, tessera_dir: Path, *options: str) -> Optional[str]:
         rule += ["--then", task.target[1]]
 
     rows = analyze(task.kernel, tessera_dir, *rule, *options)
-    return rows[0]["design"] if rows else None
+    return [row["design"] for row in rows]
+
+
+def best_design(task: Task, tessera_dir: Path, *options: str) -> Optional[str]:
+    """
+    Select a trial winner only when all eligible designs belong to one group.
+    """
+    winners = group_winners(task, tessera_dir, *options)
+    if len(winners) > 1:
+        logger.warning("Cannot rank %d functional groups together", len(winners))
+    return winners[0] if len(winners) == 1 else None
 
 
 def read_score(task: Task, tessera_copy: Path, results_dir: Path, record: dict) -> Score:
@@ -80,24 +95,36 @@ def read_score(task: Task, tessera_copy: Path, results_dir: Path, record: dict) 
     Read the results that build left in tessera_copy. Save the row of each design in results_dir.
     """
     rows = analyze(task.kernel, tessera_copy)
-    best = best_design(task, tessera_copy)
     (results_dir / "designs.json").write_text(json.dumps(rows, indent=2))
     log = (results_dir / "run.log").read_text(errors="replace")
 
-    errors = [first or second for first, second in SWEEP_ERROR.findall(log)]
+    errors = [f"{field}: {message}" if field else value or error
+              for field, message, value, error in SWEEP_ERROR.findall(log)]
     if not rows and errors:
         return Score(status="rejected", violations=errors)
     if not rows:
         logger.warning("Tessera stopped before it built a design. See %s", results_dir / "run.log")
         return Score(status="error")
 
-    return Score(
-        status="ok" if best else "failed",
+    winners = group_winners(task, tessera_copy)
+    score = Score(
+        status="ok" if winners else "failed",
         designs={row.pop("design"): row for row in rows},
-        best=best,
         warnings=SWEEP_WARNING.findall(log),
         designs_skipped=len(record.get("skipped", [])),
     )
+    if len(winners) == 1:
+        score.best = winners[0]
+    elif len(winners) > 1:
+        path = tessera_copy / kernel_path(task.kernel).relative_to("tessera") / "kernel.yaml"
+        keys = read_yaml(path)["kernel_key"]
+        score.status = "rejected"
+        score.violations.append(
+            f"Tessera found {len(winners)} group winners for kernel_key {keys}. "
+            "Submit one operation. Keep architecture choices in design_key only. "
+            "If kernel.yaml is read-only, sweep one combination of kernel_key values."
+        )
+    return score
 
 
 def save_designs(kernel: str, tessera_copy: Path, designs_dir: Path, index: int) -> None:

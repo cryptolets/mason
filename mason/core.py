@@ -20,7 +20,7 @@ from mason.agents.proxy import proxy
 from mason.const import (AGENTS_FILE, FINISH, INPUT_DIRS, INPUTS, LOG_FORMAT, ROOT_DIR, RUNS_DIR, TASK_COPY,
                          TRIMMED_DIR)
 from mason.grading import grader, server
-from mason.helpers import inputs_dir, set_aside
+from mason.helpers import inputs_dir, kernel_file, kernel_path, set_aside
 from mason.models.access import Access, resolve_access
 from mason.models.agent import Agent, load_agents
 from mason.models.results import TrialResult, append_result, load_summary, save_summary, total_tokens
@@ -88,10 +88,13 @@ def prepare_workspace(trial_dir: Path, task: Task, access: Access) -> None:
     for path in access.read_write:
         if path.is_absolute() or ".." in path.parts:
             raise ValueError("Workspace paths must stay inside the trial")
-        # Keep the existing solution out of implementation trials.
         dest = workspace / path
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.touch()
+        if path == kernel_path(task.kernel) / "kernel.yaml":
+            shutil.copyfile(kernel_file(trial_dir, task.kernel), dest)
+        else:
+            # Keep the existing solution out of implementation trials.
+            dest.touch()
     (trial_dir / "tmp").mkdir()
 
 
@@ -139,7 +142,7 @@ def run_trial(trial_dir: Path, task_name: str, task: Task, agent: Agent, workflo
             sockets = Path(tmp) / "sockets"
             sockets.mkdir()
             network = proxy(sockets, cli.hosts, trial_id)
-            grading = server.serve(sockets, trial_dir, task, end, threads, procs)
+            grading = server.serve(sockets, trial_dir, task, access, end, threads, procs)
 
             with network, grading as submissions:
                 role = next(iter(workflow))

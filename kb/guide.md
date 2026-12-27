@@ -31,10 +31,12 @@ The other fields are settings for Mason.
 
 ## Sweep settings
 
-This section applies only if your task has `var_params`. Write `/work/sweep.yaml` with two blocks:
+If your task lets you edit `/work/sweep.yaml`, use two blocks.
 
 - `sweep` holds the parameters from `var_params`. Give a list of values for each parameter.
 - `flags` holds the flags from `var_flags`. Give one value for each flag. It applies to the full submission.
+
+You can also sweep Catapult directives under `sweep.catapult` even when `var_params` omits them. See `/ro/tessera/tessera/tcl/catapult/directives.yaml` for supported names and values.
 
 The task gives one of these limits for each setting:
 
@@ -50,6 +52,8 @@ Do not use the example values as a recommendation:
 
 ```yaml
 sweep:
+  catapult:
+    parent: {DESIGN_GOAL: [area, latency]}
   dep_period_ratio: [1.0]
   dep_io_ratio: [0.1, 0.2]
   deps:
@@ -67,6 +71,10 @@ flags:
 
 ## Submissions
 
+Each task covers one operation. Mason rejects a submission if Tessera selects winners from multiple `kernel_key` groups.
+
+If you can edit `kernel.yaml`, keep only parameters that change the operation in `kernel_key`. For example, two multipliers with different algorithms can compute the same full-width product. Put the algorithm in `design_key` only. If the file is read-only, use one combination of `kernel_key` values.
+
 - To get a score, run `mason submit`. You cannot run the EDA tools yourself.
 - Mason sends only the files that you can edit. It does not send notes or scratch files.
 - `mason submit` waits until the score is ready. This can take hours. Do not stop it.
@@ -78,7 +86,7 @@ The score has these fields:
 
 | Field | Meaning |
 |---|---|
-| `status` | `ok`: at least one design is correct and meets timing. `failed`: no design does. `rejected`: `violations` gives the reasons. `error`: Tessera stopped, and this is not a fault in your design. |
+| `status` | `ok` means one group has a winner. `failed` means no design qualified. For `rejected`, check `violations`. An `error` means Tessera stopped. |
 | `warnings` | Settings that had no effect, and combinations that Tessera skipped |
 | `designs` | The parameters and metrics of each design. If a design failed, `failed` gives the stage. |
 | `best` | The best design in this submission |
