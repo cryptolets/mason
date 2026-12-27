@@ -1,4 +1,7 @@
 # Design space exploration: the agent writes only the trial sweep.
 # {sweep} is the sweep.yaml that the agent writes in the workspace.
-read_only: ["{kernel}/kernel.yaml", tessera/docs/sweeps.md]
+read_only:
+  - "{kernel}/kernel.yaml"
+  - tessera/docs/sweeps.md
+  - tessera/tessera/tcl/catapult/directives.yaml
 read_write: ["{sweep}"]

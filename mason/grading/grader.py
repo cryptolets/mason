@@ -14,13 +14,14 @@ from mason.grading.feedback import save_feedback
 from mason.grading.sweep import check_sweep, write_full_sweep
 from mason.grading.tessera import analyze, best_design, build, read_score, save_designs
 from mason.helpers import inputs_dir
+from mason.models.access import Access
 from mason.models.results import Score, Submission, Winner
 from mason.models.task import Task
 
 logger = logging.getLogger('mason')
 
 
-def run_and_score(trial_dir: Path, task: Task, deadline: float, threads: int, procs: int,
+def run_and_score(trial_dir: Path, task: Task, access: Access, deadline: float, threads: int, procs: int,
                   index: int) -> Submission:
     """
     Run Tessera on the workspace sweep, score the designs and keep the build in submissions/<index>/.
@@ -31,7 +32,7 @@ def run_and_score(trial_dir: Path, task: Task, deadline: float, threads: int, pr
     minutes = max(0, int((deadline - time.time()) // 60))
     logger.info("Grading %s in %s", SWEEP_FILE, results_dir)
 
-    chosen, violations = check_sweep(task, trial_dir)
+    chosen, violations = check_sweep(task, trial_dir, access)
     if minutes == 0:
         violations.append("less than one minute is left in the trial")
 
@@ -39,7 +40,7 @@ def run_and_score(trial_dir: Path, task: Task, deadline: float, threads: int, pr
         score = Score(status="rejected", violations=violations)
     else:
         config = yaml.safe_load((trial_dir.parents[2] / "config.yaml").read_text())
-        write_full_sweep(task, chosen, config["search_seed"], results_dir / SWEEP_FILE)
+        write_full_sweep(chosen, config["search_seed"], results_dir / SWEEP_FILE)
 
         # Each submission gets a fresh copy, so it cannot reuse an earlier build.
         tessera_copy = results_dir / "tessera"
@@ -51,7 +52,8 @@ def run_and_score(trial_dir: Path, task: Task, deadline: float, threads: int, pr
             score = Score(status="error")
         else:
             score = read_score(task, tessera_copy, results_dir, record)
-            save_designs(task.kernel, tessera_copy, trial_dir / "designs", index)
+            if score.status != "rejected":
+                save_designs(task.kernel, tessera_copy, trial_dir / "designs", index)
 
             if not task.metrics_only:
                 try:

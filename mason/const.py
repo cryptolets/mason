@@ -30,7 +30,6 @@ PROXY_SOCKET = SANDBOX_RUN / "proxy.sock"
 PROXY_PORT = 3128  # mason forward listens here inside the sandbox
 
 SWEEP_FILE = "sweep.yaml"  # in the workspace of a sweep task
-WIDTH_PARAMS = {"base_mul_width", "kar_base_mul_width"}  # Tessera maps these by bitwidth
 
 FINISH = "finish"  # the role choice that ends a trial
 NEXT_ROLE_FILE = "next_role.txt"  # in the workspace; the agent writes its role choice here
