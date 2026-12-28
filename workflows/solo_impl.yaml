@@ -1,2 +1,3 @@
-# One agent implements the kernel.
-solo_impl: [finish]
+solo_impl:
+  submit: true
+  next: [finish]

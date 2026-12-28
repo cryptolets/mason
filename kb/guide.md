@@ -13,6 +13,8 @@ You work on one hardware design task in a sandbox.
 - `/work` is your workspace. Edit only the design files that the task or `mason new` gives you.
 - `/ro` contains read-only inputs: Tessera guides, references and kernel files.
 - `/feedback` contains read-only feedback for your trial.
+- `/output` is your private directory for files that later stages need.
+- `/outputs/<session>` contains read-only files from earlier stages.
 - `/tmp` is scratch space. Mason deletes it when the trial ends.
 - Other files on the host are not visible to you.
 
@@ -48,7 +50,7 @@ You can also sweep a new parameter that you declare in the target kernel.
 
 ## Sweep settings
 
-If your task lets you edit `/work/sweep.yaml`, use two blocks.
+If your task lets you edit `/work/sweep.yaml`, use it for submissions. Explorers can propose settings in `/output/sweep.yaml`. Both files use two blocks.
 
 - `sweep` holds the parameters from `var_params`. Give a list of values for each parameter.
 - `flags` holds the flags from `var_flags`. Give one value for each flag. It applies to the full submission.
@@ -97,7 +99,7 @@ Each task covers one operation. Mason rejects a submission if Tessera selects wi
 
 If you can edit `kernel.yaml`, keep only parameters that change the operation in `kernel_key`. For example, two multipliers with different algorithms can compute the same full-width product. Put the algorithm in `design_key` only. If the file is read-only, use one combination of `kernel_key` values.
 
-- To get a score, run `mason submit`. You cannot run the EDA tools yourself.
+- If your role can submit, run `mason submit` to get a score. You cannot run the EDA tools yourself.
 - Mason sends only the files that you can edit. It does not send notes or scratch files.
 - `mason submit` waits until the score is ready. This can take hours. Do not stop it.
 - One submission can contain more than one value for each parameter. Mason builds every valid combination.

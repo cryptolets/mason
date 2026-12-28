@@ -4,10 +4,12 @@ The bwrap sandbox of one trial.
 import ssl
 import sys
 from pathlib import Path
+from typing import Optional
 
 from mason.agents.cli import Cli
-from mason.const import (PROXY_PORT, ROOT_DIR, SANDBOX_BIN, SANDBOX_FEEDBACK, SANDBOX_HOME,
-                         SANDBOX_RO, SANDBOX_RUN, SANDBOX_WORK, TASK_COPY)
+from mason.const import (PROXY_PORT, PROXY_SOCKET, ROOT_DIR, SANDBOX_BIN, SANDBOX_FEEDBACK,
+                         SANDBOX_HOME, SANDBOX_OUTPUT, SANDBOX_OUTPUTS, SANDBOX_RO, SANDBOX_WORK,
+                         SUBMIT_SOCKET, TASK_COPY)
 from mason.models.access import Access
 
 VENV = Path(sys.prefix)  # contains the mason command
@@ -36,8 +38,8 @@ if CA_BUNDLE:
     BASE += ["--ro-bind", str(Path(CA_BUNDLE).resolve()), "/etc/ssl/cert.pem"]
 
 
-def bwrap_argv(command: list[str], read_only: dict[Path, Path], read_write: dict[Path, Path],
-               cwd: Path, network: bool = False) -> list[str]:
+def bwrap_command(command: list[str], read_only: dict[Path, Path], read_write: dict[Path, Path],
+                  cwd: Path, network: bool = False) -> list[str]:
     """
     Return the bwrap command line that runs command in an empty sandbox.
     read_only and read_write map host paths to sandbox paths.
@@ -57,16 +59,18 @@ def bwrap_argv(command: list[str], read_only: dict[Path, Path], read_write: dict
     return args + ["--chdir", str(cwd), "--"] + command
 
 
-def trial_argv(access: Access, trial_dir: Path, sockets: Path, cli: Cli, command: list[str]) -> list[str]:
+def trial_command(access: Access, trial_dir: Path, sockets: Path, cli: Cli, command: list[str], *,
+                  output: Path, submit: bool, session_dir: Optional[Path] = None) -> list[str]:
     """
-    Mount workspace/ at /work, tmp/ at /tmp, home/ as HOME, sockets at /run/mason,
-    the CLI in /opt/bin, the task file at /ro/task.yaml and each read_only file at /ro/<path>.
-    Run the result with SANDBOX_ENV as its environment.
+    Mount the session files, task inputs and allowed sockets.
     """
     read_only = {source: SANDBOX_RO / path for path, source in access.read_only.items()}
     read_only[trial_dir.parents[2] / TASK_COPY] = SANDBOX_RO / TASK_COPY
     read_only[trial_dir / "feedback"] = SANDBOX_FEEDBACK
-    read_only[sockets] = SANDBOX_RUN
+    read_only[trial_dir / "outputs"] = SANDBOX_OUTPUTS
+    read_only[sockets / PROXY_SOCKET.name] = PROXY_SOCKET
+    if submit:
+        read_only[sockets / SUBMIT_SOCKET.name] = SUBMIT_SOCKET
     for program, name in cli.programs.items():
         read_only[program] = SANDBOX_BIN / name
 
@@ -74,14 +78,13 @@ def trial_argv(access: Access, trial_dir: Path, sockets: Path, cli: Cli, command
     for path in (VENV, ROOT_DIR / "mason"):
         read_only[path] = path
 
-    return bwrap_argv(
-        ["mason", "forward"] + command,
-        read_only=read_only,
-        read_write={
-            trial_dir / "workspace": SANDBOX_WORK,
-            trial_dir / "tmp": Path("/tmp"),
-            trial_dir / "home": SANDBOX_HOME,
-            **cli.mounts,
-        },
-        cwd=SANDBOX_WORK,
-    )
+    root = session_dir or trial_dir
+    read_write = {
+        output: SANDBOX_OUTPUT,
+        root / "workspace": SANDBOX_WORK,
+        root / "tmp": Path("/tmp"),
+        root / "home": SANDBOX_HOME,
+        **cli.mounts,
+    }
+
+    return bwrap_command(["mason", "forward"] + command, read_only, read_write, cwd=SANDBOX_WORK)

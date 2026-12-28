@@ -1,2 +1,3 @@
-# One agent searches for the best sweep configuration.
-solo_dse: [finish]
+solo_dse:
+  submit: true
+  next: [finish]

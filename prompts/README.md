@@ -7,6 +7,7 @@ Each file tells an agent how to do one role. A workflow in `workflows/` uses the
 | `solo_dse.md` | One agent that searches for the best sweep configuration |
 | `solo_impl.md` | One agent that implements a kernel |
 | `planner.md` | Writes a plan and does not submit |
+| `explorer.md` | Proposes one sweep based on a planner assignment |
 | `builder.md` | Changes the design and submits it |
 | `reviewer.md` | Reviews the scores and selects the next role |
 

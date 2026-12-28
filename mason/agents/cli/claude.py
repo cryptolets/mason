@@ -5,8 +5,9 @@ import json
 from pathlib import Path
 from typing import Optional
 
-from mason.agents.cli.base import Cli, LoginError
+from mason.agents.cli.base import Cli
 from mason.const import SANDBOX_BIN, SECRETS_DIR
+from mason.exceptions import LoginError
 from mason.models.agent import Agent
 from mason.models.results import Tokens
 
