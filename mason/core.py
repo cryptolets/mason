@@ -13,20 +13,20 @@ from tempfile import TemporaryDirectory
 
 import yaml
 
-from mason.agents.agent import run_agent
+from mason.agents.agent import dispatch_prompt, run_agent
 from mason.agents.cli import load_cli
-from mason.agents.cli.base import LoginError
 from mason.agents.proxy import proxy
-from mason.const import (AGENTS_FILE, FINISH, INPUT_DIRS, INPUTS, LOG_FORMAT, ROOT_DIR, RUNS_DIR, TASK_COPY,
-                         TRIMMED_DIR)
+from mason.const import (AGENTS_FILE, FINISH, INPUT_DIRS, INPUTS, LOG_FORMAT,
+                         ROOT_DIR, RUNS_DIR, TASK_COPY, TRIMMED_DIR)
+from mason.exceptions import DispatchError, LoginError
 from mason.grading import grader, server
 from mason.grading.tessera import new_kernel
 from mason.helpers import inputs_dir, kernel_path, set_aside
 from mason.models.access import Access, resolve_access
 from mason.models.agent import Agent, load_agents
-from mason.models.results import TrialResult, append_result, load_summary, save_summary, total_tokens
+from mason.models.results import Tokens, TrialResult, append_result, load_summary, save_summary, total_tokens
 from mason.models.task import Task, load_task
-from mason.models.workflow import Workflow, load_workflow
+from mason.models.workflow import ParallelStep, Workflow, load_dispatch, load_workflow
 
 logger = logging.getLogger('mason')
 
@@ -73,10 +73,11 @@ def setup_run(task_file: Path, trials: int, jobs: int, threads: int, procs: int)
 
 def prepare_workspace(trial_dir: Path, task: Task, access: Access) -> None:
     """
-    Create the directories that all sessions in this trial share.
+    Create the workspace for the sequential roles in this trial.
 
     runs/<run_id>/<agent>/<workflow>/<trial>/
     ├── workspace/   Files that the agent writes
+    ├── outputs/     Files that sessions share with later steps
     ├── feedback/    Read-only details of each submission
     ├── home/        Private home directory for the agent CLI
     └── tmp/         Scratch files that Mason deletes after the trial
@@ -85,6 +86,7 @@ def prepare_workspace(trial_dir: Path, task: Task, access: Access) -> None:
     workspace.mkdir()
     (trial_dir / "home").mkdir()
     (trial_dir / "feedback").mkdir()
+    (trial_dir / "outputs").mkdir()
 
     kernel = kernel_path(task.kernel)
     for path in access.read_write:
@@ -100,6 +102,71 @@ def prepare_workspace(trial_dir: Path, task: Task, access: Access) -> None:
             dest.touch()
 
     (trial_dir / "tmp").mkdir()
+
+
+def prepare_worker_workspace(trial_dir: Path, session_dir: Path) -> None:
+    """
+    Give one worker a private copy of the current workspace and empty home and tmp directories.
+    """
+    session_dir.mkdir()
+    shutil.copytree(trial_dir / "workspace", session_dir / "workspace", symlinks=True)
+    (session_dir / "home").mkdir()
+    (session_dir / "tmp").mkdir()
+
+
+def run_parallel(step: ParallelStep, trial_dir: Path, sockets: Path, access: Access,
+                 agent: Agent, deadline: float, sessions: dict[str, Tokens]) -> None:
+    """
+    Run one worker per instruction in a private copy of the trial workspace.
+    Share successful workers' outputs with later steps only after all workers stop.
+    """
+    outputs = trial_dir / "outputs"
+    instructions = step.instructions
+    if instructions is None:
+        instructions = load_dispatch(outputs / next(reversed(sessions)), step.max_agents)
+    start = len(sessions)
+
+    with TemporaryDirectory(prefix="parallel-", dir=trial_dir) as tmp:
+        stage = Path(tmp) / "outputs"
+        stage.mkdir()
+        pending = []
+        with ThreadPoolExecutor(max_workers=len(instructions)) as pool:
+            for position, instruction in enumerate(instructions, 1):
+                if time.time() >= deadline:
+                    break
+
+                session_dir = Path(tmp) / str(position)
+                prepare_worker_workspace(trial_dir, session_dir)
+
+                cli = load_cli(agent.cli, session_dir, deadline)
+                prompt = f"\nWorker {position} of {len(instructions)}.\n{instruction}\n"
+                pending.append(pool.submit(
+                    run_agent, agent, step.parallel, [], cli, trial_dir, sockets, access, deadline,
+                    number=start + position, outputs_dir=stage, submit=False,
+                    session_dir=session_dir, instructions=prompt,
+                ))
+
+        completed = False
+        for position, future in enumerate(pending, 1):
+            key = f"{start + position}-{step.parallel}"
+            try:
+                session = future.result()
+            except Exception as error:
+                logger.warning("Session %s failed with %s", key, type(error).__name__)
+                sessions[key] = Tokens()
+                continue
+            if session is None:
+                continue
+            sessions[key] = session.tokens
+            if not session.interrupted:
+                completed = True
+
+        # Publish only after every worker exits so siblings cannot see these files.
+        for output in stage.iterdir():
+            output.rename(outputs / output.name)
+
+        if not completed and time.time() < deadline:
+            raise DispatchError("All parallel sessions failed.")
 
 
 def verify_trial(trial_dir: Path, task: Task, result: TrialResult, threads: int, procs: int) -> TrialResult:
@@ -123,7 +190,8 @@ def verify_trial(trial_dir: Path, task: Task, result: TrialResult, threads: int,
 def run_trial(trial_dir: Path, task_name: str, task: Task, agent: Agent, workflow: Workflow,
               threads: int, procs: int) -> TrialResult:
     """
-    Run one agent in runs/<run_id>/<agent>/<workflow>/<trial>/ and verify its best submission.
+    Run the workflow's sequential and parallel sessions under one trial deadline.
+    After grading finishes, verify the best submission outside that deadline.
     """
     start = time.time()
     end = start + task.deadline * 60
@@ -132,7 +200,7 @@ def run_trial(trial_dir: Path, task_name: str, task: Task, agent: Agent, workflo
     logger.info("Starting trial %s", trial_id)
 
     access = resolve_access(inputs_dir(trial_dir), task.kernel, task.file_access)
-    sessions = {}
+    sessions: dict[str, Tokens] = {}
     submissions = []
     winner = None
     outcome = "no_submission"
@@ -150,25 +218,35 @@ def run_trial(trial_dir: Path, task_name: str, task: Task, agent: Agent, workflo
 
             with network, grading as submissions:
                 role = next(iter(workflow))
-                while time.time() < end:
-                    session = run_agent(agent, role, workflow[role], cli, trial_dir, sockets, access, end)
-                    # A workflow can revisit a role. Keep each visit's token counts.
-                    sessions[f"{len(sessions) + 1}-{role}"] = session.tokens
+                while role != FINISH and time.time() < end:
+                    step = workflow[role]
+                    if isinstance(step, ParallelStep):
+                        run_parallel(step, trial_dir, sockets, access, agent, end, sessions)
+                        role = step.next[0]
+                    else:
+                        number = len(sessions) + 1
+                        session = run_agent(
+                            agent, role, step.next, cli, trial_dir, sockets, access, end,
+                            number=number, outputs_dir=trial_dir / "outputs",
+                            submit=step.submit, instructions=dispatch_prompt(workflow, step.next),
+                        )
+                        if session is None:
+                            break
+                        sessions[f"{number}-{role}"] = session.tokens
 
-                    if session.interrupted:
-                        outcome = "interrupted"
-                        break
+                        if session.interrupted:
+                            outcome = "interrupted"
+                            break
+                        if time.time() >= end:
+                            break
 
-                    # The agent only chooses when the workflow branches.
-                    choices = workflow[role]
-                    choice = choices[0] if len(choices) == 1 else session.next_role
-                    if choice not in choices:
-                        logger.warning("Trial %s stopped after an invalid role choice", trial_id)
-                        outcome = "interrupted"
-                        break
-                    if choice == FINISH:
-                        break
-                    role = choice
+                        # The agent only chooses when the workflow branches.
+                        choice = step.next[0] if len(step.next) == 1 else session.next_role
+                        if choice not in step.next:
+                            logger.warning("Trial %s stopped after an invalid role choice", trial_id)
+                            outcome = "interrupted"
+                            break
+                        role = choice
 
         # Let grading finish before ranking. A winner stays interrupted until verify_trial finishes.
         if submissions and outcome != "interrupted":
@@ -176,6 +254,9 @@ def run_trial(trial_dir: Path, task_name: str, task: Task, agent: Agent, workflo
             outcome = "interrupted" if winner else "failed"
     except LoginError as error:
         logger.warning("Trial %s stopped during login. %s", trial_id, error)
+        outcome = "interrupted"
+    except DispatchError as error:
+        logger.warning("Trial %s stopped. %s", trial_id, error)
         outcome = "interrupted"
     except OSError:
         logger.warning("Trial %s stopped after an I/O error", trial_id)

@@ -22,6 +22,8 @@ INPUT_DIRS = ("workflows", "prompts", "policies", "kb", TRIMMED_DIR.name)
 SANDBOX_WORK = Path("/work")
 SANDBOX_RO = Path("/ro")
 SANDBOX_FEEDBACK = Path("/feedback")
+SANDBOX_OUTPUT = Path("/output")
+SANDBOX_OUTPUTS = Path("/outputs")
 SANDBOX_HOME = Path("/home/agent")
 SANDBOX_BIN = Path("/opt/bin")  # the agent CLI
 SANDBOX_RUN = Path("/run/mason")
@@ -33,3 +35,4 @@ SWEEP_FILE = "sweep.yaml"  # in the workspace of a sweep task
 
 FINISH = "finish"  # the role choice that ends a trial
 NEXT_ROLE_FILE = "next_role.txt"  # in the workspace; the agent writes its role choice here
+DISPATCH_FILE = "dispatch.yaml"

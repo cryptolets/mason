@@ -20,5 +20,5 @@ These rules apply to every task and every role.
 
 ## Notes
 
-- Write handoff notes for the next role in `/work/notes.md`. Mason does not grade them.
+- Explorers write proposal notes in `/output/notes.md`. Other roles share `/work/notes.md`. Mason does not grade notes.
 - For each submission, record the change, the score and what you learned.

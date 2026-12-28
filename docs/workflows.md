@@ -10,4 +10,6 @@
 
 ## Share notes and scratch files within a trial
 
+## Explore sweep proposals in parallel
+
 ## Revise a design or finish early

@@ -1,0 +1,11 @@
+planner:
+  next: [explore]
+explore:
+  parallel: explorer
+  max_agents: 5
+  next: [builder]
+builder:
+  submit: true
+  next: [reviewer]
+reviewer:
+  next: [builder, finish]

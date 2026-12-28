@@ -151,14 +151,16 @@ The source check catches some prohibited tokens. It cannot isolate untrusted cod
 | Role | How one session works | `prompts/<role>.md` |
 | Workflow | The roles and their order | `workflows/<name>.yaml` |
 
-A task lists `agents` and `workflows`. Mason runs every agent with every workflow. Each role is one CLI session.
-All roles of a trial share its workspace and deadline. A workflow lists each role with the roles that can follow it:
+A task lists `agents` and `workflows`. Mason runs every agent with every workflow. Each role runs in a CLI session.
+Roles in a trial share one deadline. Sequential roles share the trial workspace.
 
 ```yaml
 planner:  [builder]              # the first role starts
 builder:  [reviewer]
 reviewer: [builder, finish]      # the agent selects one
 ```
+
+The planner can also start several explorers within a trial. See [parallel sweep proposals](docs/workflows.md#explore-sweep-proposals-in-parallel).
 
 Tasks that list `common` grant trial agents read-only access to [kb/guide.md](kb/guide.md) and
 [kb/guardrails.md](kb/guardrails.md) in `/ro/kb/`.

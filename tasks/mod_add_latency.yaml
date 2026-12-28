@@ -10,8 +10,8 @@ file_access:
     - tessera/kernels/l0/l0_int_add/impl/*.h
     - tessera/kernels/l0/l0_int_sub/README.md
     - tessera/kernels/l0/l0_int_sub/impl/*.h
-agents: [claude_opus_high]
-workflows: [solo_dse]
+agents: [codex_high]
+workflows: [plan_explore_build_review]
 to: syn
 
 target: [latency, area]
