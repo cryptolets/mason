@@ -63,10 +63,6 @@ def load_task(root: Path, path: Path, agents: set[str]) -> Task:
     if unknown:
         raise ValueError(f"unknown agents: {', '.join(unknown)}")
 
-    missing = [n for n in task.file_access.policy if not (root / "policies" / f"{n}.yaml").is_file()]
-    if missing:
-        raise ValueError(f"unknown policies: {', '.join(missing)}")
-
     for name in task.file_access.policy:
         load_policy(root, name)
     return task

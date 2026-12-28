@@ -2,7 +2,6 @@
 The files that a task lets the agent see and edit.
 """
 from dataclasses import dataclass, field
-from functools import lru_cache
 from pathlib import Path
 
 from pydantic import Field
@@ -52,9 +51,14 @@ class Access:
             raise ValueError(f"Invalid write grant for {path}. Only the target kernel and sweep are writable.")
 
 
-@lru_cache(maxsize=None)
 def load_policy(root: Path, name: str) -> Policy:
-    return Policy.model_validate(read_yaml(root / "policies" / f"{name}.yaml") or {})
+    try:
+        data = read_yaml(root / "policies" / f"{name}.yaml")
+        return Policy.model_validate({} if data is None else data)
+    except OSError as error:
+        raise ValueError(f"Cannot read policy {name!r}: {error.strerror}") from error
+    except ValueError as error:
+        raise ValueError(f"Invalid policy {name!r}: {error}") from error
 
 
 def expand_grant(root: Path, grant: str, kernel: Path) -> dict[Path, Path]:
