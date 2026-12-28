@@ -42,7 +42,7 @@ See `/ro/tessera/docs/writing-kernels.md` for the header format.
 
 Use `mason new l0_helper` to create a child kernel.
 You can add helper headers directly under `impl/` in the parent and each new child.
-Include the child header in the parent. Keep the new child inline so that the parent tests cover it.
+Include the child header in the parent. The target's tests cover the complete design.
 Existing children are read-only. To try a different implementation, create a new child with a different name.
 
 If `kernel.yaml` is editable, change only `params`, `design_key` and `kernel_key`.
@@ -68,7 +68,12 @@ The task gives one of these limits for each setting:
 | `min` and `max` | Numbers in this range. This setting is optional. |
 | A map | Entries for the names in the map. This setting is optional. |
 
-A child kernel is inline by default. If the task permits `blackbox`, you can list existing children there to build them separately.
+A child kernel is inline by default. You need sweep access to request a separate build.
+Mason includes all children in `fixed_flags.blackbox`. If only `fixed_flags` defines `blackbox`, you cannot change the list.
+Otherwise, list your choices under each parent in `flags.blackbox`. You can select new children and existing children from `var_flags.blackbox`.
+Mason sets `flags.skip_tests` and reports new children in separate builds as unverified.
+These children have no standalone tests.
+
 If you use `blackbox`, you can also set how the parent and the child divide the clock period.
 Do not use the example values as a recommendation:
 
@@ -113,7 +118,7 @@ The score has these fields:
 | Field | Meaning |
 |---|---|
 | `status` | `ok` means one group has a winner. `failed` means no design qualified. For `rejected`, check `violations`. An `error` means Tessera stopped. |
-| `warnings` | Settings that had no effect, skipped combinations and missed II limits |
+| `warnings` | Unverified children, settings that had no effect, skipped combinations and missed II limits |
 | `designs` | The parameters and metrics of each design. If a design failed, `failed` gives the stage. |
 | `best` | The best design in this submission |
 | `designs_skipped` | The number of designs that did not start before the deadline |

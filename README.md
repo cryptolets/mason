@@ -135,6 +135,21 @@ sweep:
   base_mul_width: [32, 63]
 ```
 
+Children run inline by default. In the task, list required blackboxes under `fixed_flags` and optional ones under `var_flags`.
+For example, the parent below always builds `l1_mod_mul` separately when it uses it. The agent decides how to build `l0_int_add`.
+
+```yaml
+fixed_flags:
+  blackbox: {l2_parent: [l1_mod_mul]}
+var_flags:
+  blackbox: {l2_parent: [l0_int_add]}
+```
+
+With sweep access, the agent lists its choices in `flags.blackbox`. Mason adds the required children.
+New children need no entry in the task. If only `fixed_flags` defines `blackbox`, the list is locked.
+Mason sets `flags.skip_tests` only for new children that the sweep selects for separate builds.
+The target's private tests cover the complete design. Child timing checks and tests for existing kernels still apply.
+
 Each `mason submit` saves the editable files and the complete sweep under the submission number.
 Mason checks the headers for prohibited tokens before compilation.
 Two submissions can have the same design hash. Mason uses the submission number and hash to restore the winning design.
