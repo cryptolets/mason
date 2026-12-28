@@ -27,7 +27,9 @@ VALIDATION_ERROR = re.compile(
     r"(?:\..*)?\n  (?:Value error, )?(.*?) \[type="
     r"|^  Value error, (.*?) \[type=|^ValueError: (.*)$", re.MULTILINE
 )
-SWEEP_WARNING = re.compile(r"\[WARNING\] (Skipped \d+ design.*|.* no effect)$", re.MULTILINE)
+SWEEP_WARNING = re.compile(
+    r"\[WARNING\] (Skipped \d+ design.*|.* no effect|\w+: unverified\. Skipping [\w, ]+\.)$", re.MULTILINE
+)
 
 
 def new_kernel(trial_dir: Path, name: str) -> Path:

@@ -10,12 +10,17 @@ from mason.models.sweep import AgentSweep
 from mason.models.task import Task
 
 
-def prepare_sweep(task: Task, kernel: dict, content: dict, additions: set[str], curves: Path) -> dict:
+def prepare_sweep(task: Task, kernel: dict, content: dict, additions: set[str],
+                  new_children: set[str], curves: Path) -> dict:
     """
     Check the proposal against the run inputs and expand the choices for Tessera.
     """
+    proposed = content.get("flags") if isinstance(content, dict) else None
+    if "skip_tests" in task.fixed_flags or (isinstance(proposed, dict) and "skip_tests" in proposed):
+        raise ValueError("Only Mason can set flags.skip_tests")
+
     chosen = AgentSweep.model_validate(content)
-    chosen.check(task, additions)
+    chosen.check(task, additions, new_children)
 
     sweep = {name: [value] for name, value in task.fixed_params.items()}
     sweep.update(chosen.sweep)
@@ -27,7 +32,23 @@ def prepare_sweep(task: Task, kernel: dict, content: dict, additions: set[str], 
                 raise ValueError(f"Set bitwidth for {name}")
             sweep[name] = {width: sweep[name] for width in sweep["bitwidth"]}
 
-    return {"sweep": sweep, "flags": {**task.fixed_flags, **chosen.flags}}
+    flags = {**task.fixed_flags, **chosen.flags}
+    required = task.fixed_flags.get("blackbox", {})
+    selected = chosen.flags.get("blackbox", {})
+    if not isinstance(required, dict) or not isinstance(selected, dict):
+        raise ValueError("Use a map for flags.blackbox")
+
+    blackbox = required.copy()
+    for parent, children in selected.items():
+        blackbox[parent] = list(dict.fromkeys([*required.get(parent, []), *children]))
+    if blackbox:
+        flags["blackbox"] = blackbox
+
+    separate = new_children.intersection(child for children in blackbox.values() for child in children)
+    if separate:
+        flags["skip_tests"] = sorted(separate)
+
+    return {"sweep": sweep, "flags": flags}
 
 
 def check_field_width(task: Task, sweep: dict, curves: Path) -> None:

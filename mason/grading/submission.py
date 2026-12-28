@@ -74,6 +74,7 @@ def prepare_submission(task: Task, trial: Path, access: Access, submission: Path
 
         kernel = None
         additions = set()
+        new_children = set()
         for path in files:
             if path.name != "kernel.yaml":
                 continue
@@ -87,6 +88,8 @@ def prepare_submission(task: Task, trial: Path, access: Access, submission: Path
             # Only the target kernel can add parameters to the task sweep.
             if path == target:
                 kernel, additions = proposed, new_params
+            else:
+                new_children.add(path.parent.name)
 
         if kernel is None:
             kernel = read_yaml(inputs / target.relative_to("tessera"))
@@ -95,7 +98,7 @@ def prepare_submission(task: Task, trial: Path, access: Access, submission: Path
         sweep_path = Path(SWEEP_FILE)
         content = read_yaml(saved / sweep_path) if sweep_path in files else {"sweep": {}}
         curves = inputs / "reference" / "curves.yaml"
-        chosen = prepare_sweep(task, kernel, content, additions, curves)
+        chosen = prepare_sweep(task, kernel, content, additions, new_children, curves)
         write_full_sweep(chosen, seed, submission / sweep_path)
         files.add(sweep_path)
 
