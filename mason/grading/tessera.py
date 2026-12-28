@@ -106,6 +106,9 @@ def group_winners(task: Task, tessera_dir: Path, *options: str) -> list[str]:
         rule += ["--tie", task.tie]
     if len(task.target) > 1:
         rule += ["--then", task.target[1]]
+    if (limit := task.fixed_params.get("ii")) is not None:
+        intervals = ",".join(str(i) for i in range(1, limit + 1))
+        rule += ["--where", f"achieved_ii={intervals}"]
 
     rows = analyze(task.kernel, tessera_dir, *rule, *options)
     return [row["design"] for row in rows]
@@ -141,6 +144,7 @@ def read_score(task: Task, tessera_copy: Path, results_dir: Path, record: dict) 
         return Score(status="error")
 
     winners = group_winners(task, tessera_copy)
+    limit = task.fixed_params.get("ii")
     score = Score(
         status="ok" if winners else "failed",
         designs={row.pop("design"): row for row in rows},
@@ -157,6 +161,11 @@ def read_score(task: Task, tessera_copy: Path, results_dir: Path, record: dict) 
             f"Tessera found {len(winners)} group winners for kernel_key {keys}. "
             "Submit one operation. Keep architecture choices in design_key only. "
             "If kernel.yaml is read-only, sweep one combination of kernel_key values."
+        )
+    elif limit is not None and all(row.get("achieved_ii") not in range(1, limit + 1) for row in rows):
+        score.warnings.append(
+            f"No design met the kernel II limit of {limit}. "
+            "Each achieved_ii was missing or exceeded the limit."
         )
     return score
 

@@ -27,6 +27,8 @@ You work on one hardware design task in a sandbox.
 - `target` lists the metrics to minimize. The first metric is the most important. The second metric breaks ties.
 - If `tie` is set, designs that are this close on the first metric are equal.
 - `fixed_params` and `fixed_flags` are settings that you cannot change.
+- If the task sets `fixed_params.ii`, the kernel must accept a new input at least once every `ii` cycles.
+  If `achieved_ii` is missing or exceeds the limit, the design cannot win.
 - `var_params` and `var_flags` give the limits for the settings that you can select in `/work/sweep.yaml`.
 - `deadline` is the time in minutes for the full trial. Your prompt gives the time that is left.
 
@@ -111,7 +113,7 @@ The score has these fields:
 | Field | Meaning |
 |---|---|
 | `status` | `ok` means one group has a winner. `failed` means no design qualified. For `rejected`, check `violations`. An `error` means Tessera stopped. |
-| `warnings` | Settings that had no effect, and combinations that Tessera skipped |
+| `warnings` | Settings that had no effect, skipped combinations and missed II limits |
 | `designs` | The parameters and metrics of each design. If a design failed, `failed` gives the stage. |
 | `best` | The best design in this submission |
 | `designs_skipped` | The number of designs that did not start before the deadline |
