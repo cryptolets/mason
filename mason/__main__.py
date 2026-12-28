@@ -1,5 +1,5 @@
 """
-The mason command. trim, run, analyze and clean run on the host; submit and forward run in the sandbox.
+Mason runs trim, run, analyze and clean on the host. It runs new, submit and forward in the sandbox.
 """
 import logging
 import sys
@@ -10,7 +10,7 @@ import click
 from mason import core, helpers
 from mason.agents import forward as forwarder
 from mason.analyze import analyze as summarize
-from mason.const import LOG_FORMAT
+from mason.const import LOG_FORMAT, SANDBOX_WORK
 from mason.grading import server
 
 logging.basicConfig(level=logging.INFO, format=LOG_FORMAT, datefmt="%H:%M:%S")
@@ -73,6 +73,26 @@ def run(task_files, trials, jobs, threads, procs, run_id, verbose):
 
 
 @app.command()
+@click.argument("kernel")
+def new(kernel):
+    """
+    Sandbox: create a child kernel.
+
+    For example, run mason new l0_helper.
+    """
+    try:
+        files = server.request(child=kernel)
+        for name, content in files.items():
+            path = SANDBOX_WORK / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("x") as dest:
+                dest.write(content)
+            click.echo(path)
+    except (OSError, ValueError) as error:
+        raise click.ClickException(str(error)) from error
+
+
+@app.command()
 def submit():
     """
     Sandbox: grade the workspace and print a score.
@@ -124,8 +144,8 @@ def clean(run_id):
     """
     Host: delete the submission builds of a run to free disk space.
 
-    Keep the scores, transcripts and the final build of each winner. For each submitted design,
-    keep the logs, reports and design.yaml. Make sure that the run is not active.
+    Keep the submitted files, scores, transcripts and final builds. For each design, keep
+    the logs, reports and design.yaml. Make sure that the run is not active.
     """
     try:
         count = helpers.clean(run_id)

@@ -3,6 +3,7 @@ Run Tessera on a submission and read its results.
 """
 import json
 import logging
+import os
 import re
 import shutil
 import subprocess
@@ -10,8 +11,8 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from mason.const import SWEEP_FILE
-from mason.helpers import kernel_path
+from mason.const import SWEEP_FILE, TRIMMED_DIR
+from mason.helpers import inputs_dir, kernel_path
 from mason.models.base import read_yaml
 from mason.models.results import Score
 from mason.models.task import Task
@@ -21,21 +22,51 @@ logger = logging.getLogger('mason')
 TESSERA = [sys.executable, "-m", "tessera"]
 
 # Only these log messages go to the agent. Others can contain host paths or the private seed.
-SWEEP_ERROR = re.compile(
-    r"^(sweep[\w.]*|flags[\w.]*|variants[\w.]*)\n  (?:Value error, )?(.*?) \[type="
+VALIDATION_ERROR = re.compile(
+    r"^((?:sweep|flags|variants|design_key|kernel_key)(?:\.\w+)*|params(?:\.\w+)?)"
+    r"(?:\..*)?\n  (?:Value error, )?(.*?) \[type="
     r"|^  Value error, (.*?) \[type=|^ValueError: (.*)$", re.MULTILINE
 )
 SWEEP_WARNING = re.compile(r"\[WARNING\] (Skipped \d+ design.*|.* no effect)$", re.MULTILINE)
 
 
-def build(tessera_org: Path, tessera_copy: Path, results_dir: Path, kernel: str, to: str,
+def new_kernel(trial_dir: Path, name: str) -> Path:
+    """
+    Run tessera new outside the workspace so the agent cannot change the original scaffold.
+    """
+    scaffold = trial_dir / "scaffolds"
+    kernel = kernel_path(name)
+    folder = scaffold / kernel.relative_to("tessera")
+    if not folder.exists():
+        original = inputs_dir(trial_dir) / TRIMMED_DIR.name
+        scaffold.mkdir(exist_ok=True)
+        shutil.copyfile(original / "config.yaml", scaffold / "config.yaml")
+        subprocess.run([*TESSERA, "new", name, kernel.parent.name], cwd=scaffold, check=True,
+                       env={**os.environ, "PYTHONPATH": str(original)})
+    return folder
+
+
+def build(submission: Path, results_dir: Path, files: list[Path], kernel: str, to: str,
           threads: int, procs: int, *options: str) -> Optional[dict]:
     """
-    Copy tessera_org to tessera_copy and run results_dir/sweep.yaml there up to one stage.
+    Run the saved sources and sweep in a fresh copy of the run inputs.
     Save the log and the run record in results_dir.
     Return the record, or None if Tessera did not start.
     """
-    shutil.copytree(tessera_org, tessera_copy)
+    trial = submission.parents[1]
+    tessera_copy = results_dir / "tessera"
+    shutil.copytree(inputs_dir(trial) / TRIMMED_DIR.name, tessera_copy)
+
+    target = kernel_path(kernel) / "impl"
+    if any(path.parent == target for path in files):
+        # A partial write grant must not supply missing helpers from the solution.
+        shutil.rmtree(results_dir / target)
+
+    for path in files:
+        if path != Path(SWEEP_FILE):
+            dest = results_dir / path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(submission / "files" / path, dest)
 
     command = [
         *TESSERA, "run", kernel,
@@ -94,12 +125,15 @@ def read_score(task: Task, tessera_copy: Path, results_dir: Path, record: dict) 
     """
     Read the results that build left in tessera_copy. Save the row of each design in results_dir.
     """
-    rows = analyze(task.kernel, tessera_copy)
-    (results_dir / "designs.json").write_text(json.dumps(rows, indent=2))
     log = (results_dir / "run.log").read_text(errors="replace")
 
     errors = [f"{field}: {message}" if field else value or error
-              for field, message, value, error in SWEEP_ERROR.findall(log)]
+              for field, message, value, error in VALIDATION_ERROR.findall(log)]
+    if record.get("ok") is False and "flags" not in record:
+        return Score(status="rejected", violations=errors or ["Check the kernel declaration, header and sweep."])
+
+    rows = analyze(task.kernel, tessera_copy)
+    (results_dir / "designs.json").write_text(json.dumps(rows, indent=2))
     if not rows and errors:
         return Score(status="rejected", violations=errors)
     if not rows:

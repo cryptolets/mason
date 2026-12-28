@@ -52,13 +52,14 @@ Tessera is a git submodule in `tessera/`, pinned to one commit. To move the pin,
 
 ## Commands
 
-`trim`, `run`, `analyze` and `clean` run on the host. `submit` runs inside the trial sandbox.
+`trim`, `run`, `analyze` and `clean` run on the host. `new` and `submit` run inside the trial sandbox.
 
 ```bash
 mason trim                     # refresh the Tessera copy for agents and grading
 mason run --task tasks/mod_mul_latency.yaml --trials 2 --jobs 2 -t 8 -p 2
 mason run --resume <run_id>    # continue a stopped run
-mason submit                   # in the sandbox: grade /work and print the score
+mason new l0_helper            # create a child kernel in the sandbox
+mason submit                   # grade /work in the sandbox and print the score
 mason analyze <run_id>         # compare agents; add --trials, --submissions or --csv FILE
 mason clean <run_id>           # delete the submission builds; keep the logs, reports and final builds
 ```
@@ -82,6 +83,7 @@ Run it again after you change Tessera.
 | Path | Contents |
 |---|---|
 | `run.log`, `run.json`, `designs.json`, `submission.json`, `sweep.yaml` | The sweep, its log and its scores |
+| `files/` | The submitted files with their workspace paths |
 | `logs/<kernel>/<design>/` | The tool logs of one design |
 | `reports/<kernel>/<design>/` | The reports of one design and its settings in `design.yaml` |
 
@@ -97,7 +99,7 @@ The same format covers design space exploration and HLS implementation. Only the
 |---|---|---|
 | `tasks/mod_add_latency.yaml` | The same as `mod_mul_latency.yaml`, for a smaller kernel that builds in minutes | `[latency, area]` |
 | `tasks/mod_mul_latency.yaml` | `sweep.yaml`, inside the limits of `var_params` and `var_flags` | `[latency, area]` |
-| `tasks/mod_mul_reimpl.yaml` | The HLS headers `impl/*.h` of the kernel | `[area, latency]` with `tie: 3%` |
+| `tasks/mod_mul_reimpl.yaml` | The HLS headers and `kernel.yaml` of the target and new children | `[area, latency]` with `tie: 3%` |
 
 Mason minimizes the first target metric. The second metric breaks ties. The `deadline` is in whole minutes.
 
@@ -110,9 +112,36 @@ file_access:
 ```
 
 Each policy in `policies/` grants `read_only` and `read_write` paths. `{kernel}` is the kernel folder in Tessera, and `{sweep}` is the trial sweep.
-Paths that start with `tessera/` use the trimmed copy. Paths that start with `vendor/` use the local manuals in `kb/vendor/`. Mason mounts the task file and the approved files under `/ro` and prepares editable files under `/work`. Target headers start empty for implementation tasks. Files that no grant lists are not visible.
+Paths that start with `tessera/` use the trimmed copy. Paths that start with `vendor/` use the local manuals in `kb/vendor/`. Mason mounts the task file and the approved files under `/ro` and prepares editable files under `/work`. Files that no grant lists are not visible.
 
-When the agent runs `mason submit`, Mason reads `sweep.yaml` from the workspace and grades it.
+The optional `instructions` field gives every role the same task guidance in `/ro/task.yaml`.
+Mason saves the task at the start of the run. The same file grants and limits apply after a restart.
+
+### HLS submissions
+
+The `impl` policy gives the agent a starter header from `tessera new` and the target's original `kernel.yaml`.
+The agent can change `params`, `design_key` and `kernel_key` in the declaration.
+The agent can create a child kernel with `mason new l0_helper`.
+It can add helper headers under `impl/` in the parent and each new child. Existing children are read-only.
+
+By default, [the implementation example](tasks/mod_mul_reimpl.yaml) uses the fixed sweep from the task.
+To let the agent submit code and a sweep together, add `read_write: ["{sweep}"]` under `file_access`.
+Use `var_params` and `var_flags` for the choices that the task allows.
+For example, remove `base_mul_width` from `fixed_params`. Add `base_mul_width: [32, 63]` under `var_params`.
+The agent can then submit these settings in `/work/sweep.yaml`.
+
+```yaml
+sweep:
+  base_mul_width: [32, 63]
+```
+
+Each `mason submit` saves the editable files and the complete sweep under the submission number.
+Mason checks the headers for prohibited tokens before compilation.
+Two submissions can have the same design hash. Mason uses the submission number and hash to restore the winning design.
+Mason checks this design through power analysis with a second test seed.
+
+Use only trusted C++ code. The grader compiles and runs this code on the host.
+The source check catches some prohibited tokens. It cannot isolate untrusted code.
 
 ## Agents and workflows
 
@@ -159,7 +188,3 @@ One resolved file access (`Access`) gives the read-only mounts of the sandbox an
 To add a CLI, subclass `Cli` in `mason/agents/cli/` and register it in `CLIS`.
 The adapter checks login, lists proxy hosts, prepares private mounts and supplies the command and environment.
 It also masks credentials and reads token counts from the transcript.
-
-## Current limits
-
-- Mason grades only `sweep.yaml`. An implementation task such as `mod_mul_reimpl.yaml` starts, but Mason rejects its submissions.

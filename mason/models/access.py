@@ -1,22 +1,22 @@
 """
 The files that a task lets the agent see and edit.
 """
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
-from typing import NamedTuple
 
 from pydantic import Field
 from typing_extensions import Annotated
 
-from mason.const import TRIMMED_DIR, VENDOR_DIR
+from mason.const import SWEEP_FILE, TRIMMED_DIR, VENDOR_DIR
 from mason.helpers import kernel_path
 from mason.models.base import Strict, read_yaml
 
 
 class Policy(Strict):
     """
-    Grants in policies/<name>.yaml as globs. They start with tessera/, kb/ or vendor/.
-    {kernel} is the kernel folder in Tessera and {sweep} is the trial sweep.
+    File patterns start with tessera/, kb/ or vendor/. The {kernel} placeholder names the target folder.
+    The {sweep} grant permits sweep edits.
     """
     read_only: list[str] = []
     read_write: list[str] = []
@@ -29,12 +29,27 @@ class FileAccess(Policy):
     policy: Annotated[list[str], Field(min_length=1)]
 
 
-class Access(NamedTuple):
+@dataclass
+class Access:
     """
     The files that the agent can read and edit in one trial.
     """
     read_only: dict[Path, Path]  # path under /ro -> host file
     read_write: set[Path]  # paths under /work
+    header_dirs: set[Path] = field(default_factory=set)
+
+    def can_write(self, path: Path) -> bool:
+        return path in self.read_write or (
+            path.parent in self.header_dirs and path.suffix == ".h" and not path.name.startswith(".")
+        )
+
+    def check_writes(self, kernel: Path) -> None:
+        for path in self.read_write:
+            if path == Path(SWEEP_FILE) or path == kernel / "kernel.yaml":
+                continue
+            if path.parent == kernel / "impl" and path.suffix == ".h":
+                continue
+            raise ValueError(f"Invalid write grant for {path}. Only the target kernel and sweep are writable.")
 
 
 @lru_cache(maxsize=None)
@@ -77,13 +92,25 @@ def resolve_access(root: Path, kernel_name: str, file_access: FileAccess) -> Acc
     policies = [load_policy(root, name) for name in file_access.policy] + [file_access]
     read_only = {}
     read_write = set()
+    header_dirs = set()
     for policy in policies:
         for grant in policy.read_only:
             read_only.update(expand_grant(root, grant, kernel))
         for grant in policy.read_write:
             if grant == "{sweep}":
-                read_write.add(Path("sweep.yaml"))
+                read_write.add(Path(SWEEP_FILE))
             else:
-                read_write |= set(expand_grant(root, grant, kernel))
+                paths = expand_grant(root, grant, kernel)
+                if grant.endswith("/impl/*.h"):
+                    header_dirs.update(path.parent for path in paths)
+                else:
+                    read_write.update(paths)
 
-    return Access({path: source for path, source in read_only.items() if path not in read_write}, read_write)
+    # The agent chooses its own helpers. Only the main header is required.
+    for folder in header_dirs:
+        read_write.add(folder / f"{folder.parent.name}_impl.h")
+
+    access = Access({}, read_write, header_dirs)
+    access.check_writes(kernel)
+    access.read_only.update({path: source for path, source in read_only.items() if not access.can_write(path)})
+    return access

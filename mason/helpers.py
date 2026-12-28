@@ -16,10 +16,6 @@ def inputs_dir(trial_dir: Path) -> Path:
     return trial_dir.parents[2] / INPUTS
 
 
-def kernel_file(trial_dir: Path, name: str) -> Path:
-    return inputs_dir(trial_dir) / TRIMMED_DIR.name / kernel_path(name).relative_to("tessera") / "kernel.yaml"
-
-
 def set_aside(path: Path) -> None:
     """
     Rename path to <name>.interrupted-<n>, so a new attempt can use its name.
