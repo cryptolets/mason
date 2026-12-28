@@ -37,6 +37,7 @@ class Task(Strict):
     The kernel, what the agent can see and edit, what to run and how to rank designs.
     """
     kernel: str
+    instructions: str = ""
     file_access: FileAccess
     agents: Annotated[list[str], Field(min_length=1)]
     workflows: Annotated[list[str], Field(min_length=1)]  # Mason runs every agent with every workflow
@@ -46,7 +47,7 @@ class Task(Strict):
     tie: Optional[Annotated[str, Field(pattern=r"^\d+(\.\d+)?%$")]] = None
     deadline: Annotated[StrictInt, Field(gt=0)]  # minutes for each trial
     metrics_only: bool = False  # feedback has no reports
-    fixed_params: dict[str, Scalar] = {}
+    fixed_params: dict[str, Union[Scalar, list[str]]] = {}
     var_params: dict[str, Limit] = {}
     fixed_flags: dict[str, Flag] = {}
     var_flags: dict[str, Limit] = {}

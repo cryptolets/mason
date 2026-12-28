@@ -10,7 +10,7 @@ You work on one hardware design task in a sandbox.
 
 ## Files
 
-- `/work` is your workspace. You can edit only the files that the task gives you there.
+- `/work` is your workspace. Edit only the design files that the task or `mason new` gives you.
 - `/ro` contains read-only inputs: Tessera guides, references and kernel files.
 - `/feedback` contains read-only feedback for your trial.
 - `/tmp` is scratch space. Mason deletes it when the trial ends.
@@ -21,6 +21,7 @@ You work on one hardware design task in a sandbox.
 `/ro/task.yaml` describes your task:
 
 - `kernel` is the hardware design that you work on.
+- `instructions` gives optional guidance for this task. Follow it within the task's file permissions and fixed settings.
 - `target` lists the metrics to minimize. The first metric is the most important. The second metric breaks ties.
 - If `tie` is set, designs that are this close on the first metric are equal.
 - `fixed_params` and `fixed_flags` are settings that you cannot change.
@@ -29,6 +30,22 @@ You work on one hardware design task in a sandbox.
 
 The other fields are settings for Mason.
 
+## HLS implementations
+
+Start with `/work/tessera/kernels/<level>/<kernel>/impl/<kernel>_impl.h`.
+The header from `tessera new` shows an example interface. Adapt the template parameters and `run()` ports to your task.
+See `/ro/tessera/docs/writing-kernels.md` for the header format.
+
+Use `mason new l0_helper` to create a child kernel.
+You can add helper headers directly under `impl/` in the parent and each new child.
+Include the child header in the parent. Keep the new child inline so that the parent tests cover it.
+Existing children are read-only. To try a different implementation, create a new child with a different name.
+
+If `kernel.yaml` is editable, change only `params`, `design_key` and `kernel_key`.
+If the task has no `{sweep}` grant, Mason uses the fixed task settings.
+Otherwise, you can submit new headers and sweep settings together.
+You can also sweep a new parameter that you declare in the target kernel.
+
 ## Sweep settings
 
 If your task lets you edit `/work/sweep.yaml`, use two blocks.
@@ -36,7 +53,8 @@ If your task lets you edit `/work/sweep.yaml`, use two blocks.
 - `sweep` holds the parameters from `var_params`. Give a list of values for each parameter.
 - `flags` holds the flags from `var_flags`. Give one value for each flag. It applies to the full submission.
 
-You can also sweep Catapult directives under `sweep.catapult` even when `var_params` omits them. See `/ro/tessera/tessera/tcl/catapult/directives.yaml` for supported names and values.
+You can also sweep Catapult directives under `sweep.catapult`. The task can omit them from `var_params`.
+If you have access to `/ro/tessera/tessera/tcl/catapult/directives.yaml`, see that file for supported names and values.
 
 The task gives one of these limits for each setting:
 
@@ -46,7 +64,7 @@ The task gives one of these limits for each setting:
 | `min` and `max` | Numbers in this range. This setting is optional. |
 | A map | Entries for the names in the map. This setting is optional. |
 
-A child kernel is inline by default. To build a child separately, add it to `blackbox`.
+A child kernel is inline by default. If the task permits `blackbox`, you can list existing children there to build them separately.
 If you use `blackbox`, you can also set how the parent and the child divide the clock period.
 Do not use the example values as a recommendation:
 
@@ -70,6 +88,10 @@ flags:
 `/ro/tessera/docs/sweeps.md` gives more information.
 
 ## Submissions
+
+Keep notes in `/work/notes.md` and scratch files in `/tmp`.
+Mason checks each submitted header for prohibited tokens, including tokens in comments and strings.
+If Mason rejects the files, correct each reported problem and run `mason submit` again.
 
 Each task covers one operation. Mason rejects a submission if Tessera selects winners from multiple `kernel_key` groups.
 

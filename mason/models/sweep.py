@@ -45,13 +45,12 @@ class AgentSweep(Strict):
             raise ValueError(f"The task fixes {min(fixed)}")
 
         # Tessera checks Catapult directives against its catalog.
-        extra = (additions | {"catapult"}) - task.var_params.keys()
-        # Tessera derives bitwidth from the field and removes ii for word-serial designs.
         controlled = task.fixed_params.keys() | task.var_params.keys()
+        extra = (additions | {"catapult"}) - controlled
+
+        # A new field can override the task's bitwidth in Tessera.
         if "bitwidth" in controlled and extra & {"field", "fields"}:
             raise ValueError("A new field can change the task bitwidth")
-        if "ii" in controlled and "word_width" in extra:
-            raise ValueError("A new word_width can remove the task ii")
 
         params = {name: value for name, value in self.sweep.items() if name not in extra}
         violations = []

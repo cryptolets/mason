@@ -20,7 +20,8 @@ from mason.agents.proxy import proxy
 from mason.const import (AGENTS_FILE, FINISH, INPUT_DIRS, INPUTS, LOG_FORMAT, ROOT_DIR, RUNS_DIR, TASK_COPY,
                          TRIMMED_DIR)
 from mason.grading import grader, server
-from mason.helpers import inputs_dir, kernel_file, kernel_path, set_aside
+from mason.grading.tessera import new_kernel
+from mason.helpers import inputs_dir, kernel_path, set_aside
 from mason.models.access import Access, resolve_access
 from mason.models.agent import Agent, load_agents
 from mason.models.results import TrialResult, append_result, load_summary, save_summary, total_tokens
@@ -85,16 +86,19 @@ def prepare_workspace(trial_dir: Path, task: Task, access: Access) -> None:
     (trial_dir / "home").mkdir()
     (trial_dir / "feedback").mkdir()
 
+    kernel = kernel_path(task.kernel)
     for path in access.read_write:
-        if path.is_absolute() or ".." in path.parts:
-            raise ValueError("Workspace paths must stay inside the trial")
         dest = workspace / path
         dest.parent.mkdir(parents=True, exist_ok=True)
-        if path == kernel_path(task.kernel) / "kernel.yaml":
-            shutil.copyfile(kernel_file(trial_dir, task.kernel), dest)
+        if path == kernel / "kernel.yaml":
+            original = inputs_dir(trial_dir) / TRIMMED_DIR.name / path.relative_to("tessera")
+            shutil.copyfile(original, dest)
+        elif path == kernel / "impl" / f"{task.kernel}_impl.h":
+            starter = new_kernel(trial_dir, task.kernel)
+            shutil.copyfile(starter / "impl" / path.name, dest)
         else:
-            # Keep the existing solution out of implementation trials.
             dest.touch()
+
     (trial_dir / "tmp").mkdir()
 
 

@@ -2,19 +2,20 @@
 The decisions of a trial: run and score each submission, select the winner and verify it.
 """
 import logging
+import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
 from typing import Literal, Optional
 
-import yaml
-
 from mason.const import SWEEP_FILE, TRIMMED_DIR
 from mason.grading.feedback import save_feedback
-from mason.grading.sweep import check_sweep, write_full_sweep
+from mason.grading.submission import prepare_submission
+from mason.grading.sweep import write_full_sweep
 from mason.grading.tessera import analyze, best_design, build, read_score, save_designs
 from mason.helpers import inputs_dir
 from mason.models.access import Access
+from mason.models.base import read_yaml
 from mason.models.results import Score, Submission, Winner
 from mason.models.task import Task
 
@@ -24,45 +25,48 @@ logger = logging.getLogger('mason')
 def run_and_score(trial_dir: Path, task: Task, access: Access, deadline: float, threads: int, procs: int,
                   index: int) -> Submission:
     """
-    Run Tessera on the workspace sweep, score the designs and keep the build in submissions/<index>/.
+    Check the submission, score the designs and keep the build in submissions/<index>/.
     """
     results_dir = trial_dir / "submissions" / str(index)
     results_dir.mkdir(parents=True)
     now = datetime.now()
-    minutes = max(0, int((deadline - time.time()) // 60))
-    logger.info("Grading %s in %s", SWEEP_FILE, results_dir)
+    logger.info("Grading submission %d in %s", index, results_dir)
 
-    chosen, violations = check_sweep(task, trial_dir, access)
+    config = read_yaml(trial_dir.parents[2] / "config.yaml")
+    saved, violations = prepare_submission(task, trial_dir, access, results_dir, config["search_seed"])
+    files = sorted(saved)
+
+    minutes = max(0, int((deadline - time.time()) // 60))
     if minutes == 0:
         violations.append("less than one minute is left in the trial")
 
     if violations:
         score = Score(status="rejected", violations=violations)
     else:
-        config = yaml.safe_load((trial_dir.parents[2] / "config.yaml").read_text())
-        write_full_sweep(chosen, config["search_seed"], results_dir / SWEEP_FILE)
-
-        # Each submission gets a fresh copy, so it cannot reuse an earlier build.
         tessera_copy = results_dir / "tessera"
-        tessera_org = inputs_dir(trial_dir) / TRIMMED_DIR.name
-        record = build(tessera_org, tessera_copy, results_dir, task.kernel, task.to,
+        record = build(results_dir, results_dir, files, task.kernel, task.to,
                        threads, procs, "--deadline", str(minutes))
         if record is None:
             logger.warning("Tessera did not start. See %s", results_dir / "run.log")
             score = Score(status="error")
         else:
-            score = read_score(task, tessera_copy, results_dir, record)
-            if score.status != "rejected":
+            try:
+                score = read_score(task, tessera_copy, results_dir, record)
+            except subprocess.CalledProcessError:
+                logger.warning("Tessera could not analyze %s", results_dir)
+                score = Score(status="rejected", violations=["Check the kernel declaration and sweep."])
+
+            if score.status == "ok":
                 save_designs(task.kernel, tessera_copy, trial_dir / "designs", index)
 
-            if not task.metrics_only:
+            if not task.metrics_only and (results_dir / "designs.json").is_file():
                 try:
                     save_feedback(task.kernel, results_dir, trial_dir / "feedback" / str(index))
                 except OSError as error:
                     logger.warning("Could not save feedback for submission %d: %s", index, error)
 
     logger.info("Submission %d: %s", index, score.status)
-    submission = Submission(index=index, time=now, files=[SWEEP_FILE], minutes_left=minutes, score=score)
+    submission = Submission(index=index, time=now, files=files, minutes_left=minutes, score=score)
     (results_dir / "submission.json").write_text(submission.model_dump_json(indent=2))
     return submission
 
@@ -90,21 +94,19 @@ def verify(task: Task, winner: Winner, trial_dir: Path,
     results_dir.mkdir()
     logger.info("Verifying design %s of submission %d", winner.design, winner.submission)
 
-    config = yaml.safe_load((trial_dir.parents[2] / "config.yaml").read_text())
-    sweep = yaml.safe_load((trial_dir / "submissions" / str(winner.submission) / SWEEP_FILE).read_text())
-    sweep["flags"]["test_seed"] = config["final_seed"]
-    (results_dir / SWEEP_FILE).write_text(yaml.safe_dump(sweep, sort_keys=False))
+    config = read_yaml(trial_dir.parents[2] / "config.yaml")
+    submission = trial_dir / "submissions" / str(winner.submission)
+    saved = Submission.model_validate_json((submission / "submission.json").read_text())
+    sweep = read_yaml(submission / SWEEP_FILE)
+    write_full_sweep(sweep, config["final_seed"], results_dir / SWEEP_FILE)
 
     tessera_copy = results_dir / "tessera"
-    tessera_org = inputs_dir(trial_dir) / TRIMMED_DIR.name
-    build(tessera_org, tessera_copy, results_dir, task.kernel, "pwr",
+    build(submission, results_dir, saved.files, task.kernel, "pwr",
           threads, procs, "--designs", winner.design)
     rows = analyze(task.kernel, tessera_copy)
-    correct = best_design(task, tessera_copy) is not None
-
-    row = rows[0] if rows else {}
+    row = next((row for row in rows if row["design"] == winner.design), {})
     winner.final_metrics = row
-    if correct:
+    if row.get("done") == "pwr" and best_design(task, tessera_copy) == winner.design:
         return "verified"
 
     # A failed test or missed timing is a design fault. A tool or license problem

@@ -5,7 +5,7 @@ These rules apply to every task and every role.
 ## Scope
 
 - Do not change the fixed parameters.
-- Edit only the design files that the task gives you. You can also write notes and scratch files.
+- Edit only the files that the task or `mason new` gives you. You can also write notes and scratch files.
 - The sandbox has no internet access. Do not try to search the web or install packages.
   Use the files in `/ro`.
 
