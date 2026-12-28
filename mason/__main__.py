@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import click
+import yaml
 
 from mason import core, helpers
 from mason.agents import forward as forwarder
@@ -59,16 +60,12 @@ def run(task_files, trials, jobs, threads, procs, run_id, verbose):
 
     logging.getLogger().setLevel(logging.DEBUG if verbose else logging.INFO)
 
-    try:
-        if run_id:
-            logging.debug("Resuming run %s", run_id)
-            core.resume(run_id)
-            return
+    if run_id:
+        logging.debug("Resuming run %s", run_id)
+        core.resume(run_id)
+        return
 
-        run_id = core.run(task_files[0], trials, jobs, threads, procs)
-    except ValueError as e:
-        raise click.ClickException(str(e)) from e
-
+    run_id = core.run(task_files[0], trials, jobs, threads, procs)
     click.echo(f"Run {run_id}")
 
 
@@ -88,7 +85,7 @@ def new(kernel):
             with path.open("x") as dest:
                 dest.write(content)
             click.echo(path)
-    except (OSError, ValueError) as error:
+    except OSError as error:
         raise click.ClickException(str(error)) from error
 
 
@@ -99,10 +96,7 @@ def submit():
 
     Mason grades one submission at a time with the minutes left in the trial.
     """
-    try:
-        click.echo(server.request().model_dump_json(indent=2))
-    except ValueError as e:
-        raise click.ClickException(str(e)) from e
+    click.echo(server.request().model_dump_json(indent=2))
 
 
 # Hidden because only Mason uses it. The options after COMMAND belong to COMMAND.
@@ -132,10 +126,7 @@ def analyze(run_id, trials, submissions, csv_path):
         raise click.UsageError("give --trials or --submissions, not both")
 
     view = "trial" if trials else "submission" if submissions else "group"
-    try:
-        click.echo(summarize(run_id, view, csv_path))
-    except ValueError as e:
-        raise click.ClickException(str(e)) from e
+    click.echo(summarize(run_id, view, csv_path))
 
 
 @app.command()
@@ -149,18 +140,16 @@ def clean(run_id):
     """
     try:
         count = helpers.clean(run_id)
-    except (OSError, ValueError) as e:
-        raise click.ClickException(str(e)) from e
+    except OSError as error:
+        raise click.ClickException(str(error)) from error
     click.echo(f"Deleted {count} builds from run {run_id}")
 
 
 def main():
-    # The commands are interfaces only in this release; say so instead of a traceback
     try:
         app()
-    except NotImplementedError:
-        sys.exit("Error: this command is not available in this release. "
-                 "See 'Planned features' in README.md.")
+    except (ValueError, yaml.YAMLError) as error:
+        sys.exit(f"Error: {error}")
 
 
 if __name__ == "__main__":
