@@ -1,0 +1,3 @@
+optimize_dse:
+  submit: true
+  next: [finish]

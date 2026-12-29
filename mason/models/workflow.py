@@ -10,6 +10,7 @@ from typing_extensions import Annotated
 
 from mason.const import DISPATCH_FILE, FINISH, SANDBOX_OUTPUT
 from mason.exceptions import DispatchError
+from mason.helpers import prompt_paths
 from mason.models.base import Strict, read_yaml
 
 
@@ -47,7 +48,7 @@ def load_workflow(root: Path, name: str) -> Workflow:
     roles = {role for role, step in workflow.items() if not isinstance(step, ParallelStep)}
     parallel = [step for step in workflow.values() if isinstance(step, ParallelStep)]
     prompts = roles | {step.parallel for step in parallel}
-    missing = prompts - {path.stem for path in (root / "prompts").glob("*.md")}
+    missing = prompts.difference(prompt_paths(root))
     if missing:
         raise ValueError(f"workflow {name}: no prompt file for {', '.join(sorted(missing))}")
 

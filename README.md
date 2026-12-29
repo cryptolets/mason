@@ -170,9 +170,13 @@ A task lists `agents` and `workflows`. Mason runs every agent with every workflo
 Roles in a trial share one deadline. Sequential roles share the trial workspace.
 
 ```yaml
-planner:  [builder]              # the first role starts
-builder:  [reviewer]
-reviewer: [builder, finish]      # the agent selects one
+planner:
+  next: [implementer]
+implementer:
+  submit: true
+  next: [reviewer]
+reviewer:
+  next: [implementer, finish]
 ```
 
 The planner can also start several explorers within a trial. See [parallel sweep proposals](docs/workflows.md#explore-sweep-proposals-in-parallel).

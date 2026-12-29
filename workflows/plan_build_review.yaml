@@ -1,7 +1,7 @@
 planner:
-  next: [builder]
-builder:
+  next: [implementer]
+implementer:
   submit: true
   next: [reviewer]
 reviewer:
-  next: [builder, finish]
+  next: [implementer, finish]

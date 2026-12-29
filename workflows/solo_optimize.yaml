@@ -1,0 +1,3 @@
+optimize:
+  submit: true
+  next: [finish]

@@ -12,7 +12,7 @@ from typing import Optional
 from mason.agents.cli import Cli
 from mason.agents.sandbox import SANDBOX_ENV, trial_command
 from mason.const import DISPATCH_FILE, NEXT_ROLE_FILE, SANDBOX_OUTPUT, SANDBOX_OUTPUTS, SANDBOX_WORK
-from mason.helpers import inputs_dir
+from mason.helpers import inputs_dir, prompt_paths
 from mason.models.agent import Agent
 from mason.models.results import AgentResult
 from mason.models.access import Access
@@ -42,7 +42,7 @@ def build_prompt(root: Path, role: str, choices: list[str], minutes: int, *, sub
     Read the prompt of the role and add the time left.
     If more than one role can follow, ask the agent to select one.
     """
-    prompt = (root / "prompts" / f"{role}.md").read_text()
+    prompt = prompt_paths(root)[role].read_text()
     prompt += f"\nYou have {minutes} minutes left.\n"
     prompt += f"Write files for later roles in your private {SANDBOX_OUTPUT} directory.\n"
     prompt += f"Read files from earlier stages in {SANDBOX_OUTPUTS}/<session>.\n"

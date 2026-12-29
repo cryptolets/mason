@@ -9,7 +9,7 @@ file_access:
     - tessera/kernels/l0/l0_int_mul/impl/*.h
     - tessera/kernels/l0/l0_int_cmul/README.md
     - tessera/kernels/l0/l0_int_cmul/impl/*.h
-agents: [claude_opus_high]
+agents: [claude_opus_5_5_high]
 workflows: [solo_dse]
 to: syn
 
