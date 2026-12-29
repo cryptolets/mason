@@ -20,5 +20,6 @@ These rules apply to every task and every role.
 
 ## Notes
 
-- Explorers write proposal notes in `/output/notes.md`. Other roles share `/work/notes.md`. Mason does not grade notes.
-- For each submission, record the change, the score and what you learned.
+- Keep earlier notes intact. Mason does not grade notes.
+- Before each submission, record its number, the change and the expected effect. Start at 1 and continue the count across sessions.
+- After each submission, record the status, key measurements or failure details, and what you learned.

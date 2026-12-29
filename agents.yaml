@@ -1,3 +1,20 @@
 # Agents that a task can select by name: a CLI, a model and an effort.
-claude_opus_high: {cli: claude, model: claude-opus-5-5, effort: high}
-codex_high:       {cli: codex,  model: gpt-6.2-sol, effort: high}
+claude_opus_5_5_low:    {cli: claude, model: claude-opus-5-5, effort: low}
+claude_opus_5_5_med:    {cli: claude, model: claude-opus-5-5, effort: medium}
+claude_opus_5_5_high:   {cli: claude, model: claude-opus-5-5, effort: high}
+claude_opus_5_5_xhigh:  {cli: claude, model: claude-opus-5-5, effort: xhigh}
+
+claude_opus_5_6_low:    {cli: claude, model: claude-opus-5-6, effort: low}
+claude_opus_5_6_med:    {cli: claude, model: claude-opus-5-6, effort: medium}
+claude_opus_5_6_high:   {cli: claude, model: claude-opus-5-6, effort: high}
+claude_opus_5_6_xhigh:  {cli: claude, model: claude-opus-5-6, effort: xhigh}
+
+gpt_astra_6_3_low:      {cli: codex, model: gpt-6.3-astra, effort: low}
+gpt_astra_6_3_med:      {cli: codex, model: gpt-6.3-astra, effort: medium}
+gpt_astra_6_3_high:     {cli: codex, model: gpt-6.3-astra, effort: high}
+gpt_astra_6_3_xhigh:    {cli: codex, model: gpt-6.3-astra, effort: xhigh}
+
+gpt_6_2_sol_low:        {cli: codex, model: gpt-6.2-sol, effort: low}
+gpt_6_2_sol_med:        {cli: codex, model: gpt-6.2-sol, effort: medium}
+gpt_6_2_sol_high:       {cli: codex, model: gpt-6.2-sol, effort: high}
+gpt_6_2_sol_xhigh:      {cli: codex, model: gpt-6.2-sol, effort: xhigh}

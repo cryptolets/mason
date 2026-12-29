@@ -9,6 +9,21 @@ def kernel_path(name: str) -> Path:
     return Path("tessera/kernels") / level / name
 
 
+def prompt_paths(root: Path) -> dict[str, Path]:
+    """
+    Find role prompts by filename anywhere under prompts/.
+    """
+    paths = {}
+    for path in (root / "prompts").rglob("*.md"):
+        if path.name == "README.md" or not path.is_file():
+            continue
+        role = path.stem
+        if role in paths:
+            raise ValueError(f"Duplicate prompt for {role}: {paths[role]} and {path}")
+        paths[role] = path
+    return paths
+
+
 def inputs_dir(trial_dir: Path) -> Path:
     """
     Return the inputs that all trials of a run share: runs/<run_id>/inputs/.

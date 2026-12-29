@@ -1,0 +1,9 @@
+planner:
+  next: [explorer]
+explorer:
+  next: [implementer]
+implementer:
+  submit: true
+  next: [reviewer]
+reviewer:
+  next: [implementer, finish]

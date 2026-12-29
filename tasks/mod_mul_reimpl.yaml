@@ -10,7 +10,7 @@ instructions: |
 file_access:
   policy: [common, impl]
   read_only: [tessera/reference/field.py]
-agents: [claude_opus_high]
+agents: [claude_opus_5_5_high]
 workflows: [solo_impl, plan_build_review]
 to: syn
 
