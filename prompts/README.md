@@ -13,6 +13,8 @@ In a solo workflow, one agent works on the task in a single session. The agent c
 | `solo_dse` | [dse.md](solo/dse.md) | `common, dse` | Optimize the sweep for an existing kernel. |
 | `solo_impl` | [new_impl_optimize.md](solo/new_impl_optimize.md) | `common, impl` | Optimize the new kernel through code changes. Adjust permitted settings only to meet constraints. |
 | `solo_new_impl_optimize_dse` | [new_impl_optimize_dse.md](solo/new_impl_optimize_dse.md) | `common, impl, dse` | Implement a new kernel and optimize its code and sweep together. |
+| `solo_optimize` | [optimize.md](solo/optimize.md) | `common, impl, dse` | Improve the existing code. Tune the sweep only to meet constraints. |
+| `solo_optimize_dse` | [optimize_dse.md](solo/optimize_dse.md) | `common, impl, dse` | Improve the existing code and sweep settings together. |
 
 For `solo_new_impl_timing` and `solo_impl`, add the `dse` policy to allow sweep changes. A submission can include several configurations. The timing workflows stop at the first submission with `"status": "ok"`. The optimization workflows continue to look for improvements. Mason runs final verification on the winning design.
 
@@ -24,7 +26,7 @@ file_access:
 workflows: [solo_timing_dse, solo_dse]
 ```
 
-Two more workflows need an editable copy of the existing implementation. Mason currently supplies a starter header, so these workflows are pending. [solo_optimize](solo/optimize.md) improves the code and adjusts permitted settings only to meet constraints. [solo_optimize_dse](solo/optimize_dse.md) optimizes the code and sweep settings together.
+For `solo_optimize` and `solo_optimize_dse`, set `implementation: existing` and grant sweep access. Both workflows measure the original code first and tune settings to meet the constraints. Once a design qualifies, [solo_optimize](../tasks/mod_add_optimize.yaml) improves the code while [solo_optimize_dse](../tasks/mod_add_optimize_dse.yaml) continues to optimize both code and settings.
 
 ## Roles in multi-agent workflows
 

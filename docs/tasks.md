@@ -2,13 +2,15 @@
 
 ## Choose a kernel, agents and workflows
 
-A task file names a Tessera kernel, the agents, the workflows, the parameters, the target and the deadline. The same format covers design space exploration and HLS implementation. Only the file access is different.
+A task file names a Tessera kernel, the agents, the workflows, the parameters, the target and the deadline. File access controls what the agent can edit. `implementation` selects the initial HLS headers.
 
 | File | The agent edits | Target |
 |---|---|---|
 | `tasks/mod_add_latency.yaml` | The same as `mod_mul_latency.yaml`, for a smaller kernel that builds in minutes | `[latency, area]` |
 | `tasks/mod_mul_latency.yaml` | `sweep.yaml`, inside the limits of `var_params` and `var_flags` | `[latency, area]` |
 | `tasks/mod_mul_reimpl.yaml` | The HLS headers and `kernel.yaml` of the target and new children | `[area, latency]` with `tie: 3%` |
+| `tasks/mod_add_optimize.yaml` | The existing adder, tuning the sweep only to meet constraints | `[latency, area]` |
+| `tasks/mod_add_optimize_dse.yaml` | The existing adder and permitted sweep settings | `[latency, area]` |
 
 The optional `instructions` field gives every role the same task guidance in `/ro/task.yaml`. Mason saves the task at the start of the run. The same file grants and limits apply after a restart.
 
@@ -44,7 +46,9 @@ TODO
 
 ## HLS implementation example with a Python reference
 
-The `impl` policy gives the agent a starter header from `tessera new` and the target's original `kernel.yaml`. The agent can change `params`, `design_key` and `kernel_key` in the declaration. The agent can create a child kernel with `mason new l0_helper`. It can add helper headers under `impl/` in the parent and each new child. Existing children are read-only.
+With the `impl` policy, each trial starts with a header from `tessera new` by default (`implementation: template`). With `implementation: existing`, each trial gets a private copy of the writable target headers from the saved run inputs. The task must grant write access to the main header. A grant for `{kernel}/impl/*.h` also lets the agent add or remove helpers.
+
+The `impl` policy supplies the original `kernel.yaml` in both cases. The agent can change `params`, `design_key` and `kernel_key` in the declaration. The agent can create a child kernel with `mason new l0_helper`. It can add helper headers under `impl/` in the parent and each new child. Existing children are read-only.
 
 By default, [the implementation example](../tasks/mod_mul_reimpl.yaml) uses the fixed sweep from the task. To let the agent submit code and a sweep together, add `read_write: ["{sweep}"]` under `file_access`. Use `var_params` and `var_flags` for the choices that the task allows. For example, remove `base_mul_width` from `fixed_params`. Add `base_mul_width: [32, 63]` under `var_params`. The agent can then submit these settings in `/work/sweep.yaml`.
 

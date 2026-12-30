@@ -7,7 +7,8 @@ from typing import Any, Literal, Optional, Union
 from pydantic import Field, StrictInt
 from typing_extensions import Annotated
 
-from mason.models.access import FileAccess, load_policy
+from mason.helpers import kernel_path
+from mason.models.access import FileAccess, load_policy, resolve_access
 from mason.models.base import Strict, read_yaml
 
 
@@ -37,6 +38,7 @@ class Task(Strict):
     The kernel, what the agent can see and edit, what to run and how to rank designs.
     """
     kernel: str
+    implementation: Literal["template", "existing"] = "template"
     instructions: str = ""
     file_access: FileAccess
     agents: Annotated[list[str], Field(min_length=1)]
@@ -53,6 +55,10 @@ class Task(Strict):
     fixed_flags: dict[str, Flag] = {}
     var_flags: dict[str, Limit] = {}
 
+    @property
+    def main_header(self) -> Path:
+        return kernel_path(self.kernel) / "impl" / f"{self.kernel}_impl.h"
+
 
 def load_task(root: Path, path: Path, agents: set[str]) -> Task:
     """
@@ -64,6 +70,12 @@ def load_task(root: Path, path: Path, agents: set[str]) -> Task:
     if unknown:
         raise ValueError(f"unknown agents: {', '.join(unknown)}")
 
-    for name in task.file_access.policy:
-        load_policy(root, name)
+    if task.implementation == "existing":
+        access = resolve_access(root, task.kernel, task.file_access)
+        if task.main_header not in access.sources:
+            raise ValueError(f"implementation: existing requires write access to {task.main_header}")
+    else:
+        for name in task.file_access.policy:
+            load_policy(root, name)
+
     return task

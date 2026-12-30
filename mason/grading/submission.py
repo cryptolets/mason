@@ -53,7 +53,7 @@ def snapshot(workspace: Path, dest: Path, access: Access) -> set[Path]:
                 shutil.copyfileobj(source, target)
             copied.add(path)
 
-    # Mason requires the files it provided. The agent can remove its own helper headers.
+    # A wildcard grant makes helper headers optional.
     missing = access.read_write - copied
     if missing:
         raise ValueError(f"Missing file {min(missing)}")

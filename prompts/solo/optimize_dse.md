@@ -1,5 +1,5 @@
-Read `/ro/kb/guide.md` first. Optimize the existing HLS C++ code and permitted sweep settings together for the task objective. Preserve the required behavior and interface.
+Read `/ro/kb/guide.md` first. Optimize both the existing HLS C++ code and the permitted sweep settings for the task objective.
 
-Measure the starting design with `mason submit`. Resolve failures and identify which code or settings most limit the design. Investigate whether changing the code opens up better configurations. Compare the results with your best design that meets all task constraints.
+Choose valid initial settings in `/work/sweep.yaml` and measure the original design with `mason submit` before editing the code. Resolve failures and treat the first design that meets all constraints as the score to beat. Use the measurements to decide whether the largest gain is likely to come from the architecture, the settings or both.
 
-If progress stalls, revisit the original architecture and try a different approach while time permits. Reevaluate the settings after changing the design. If you finish early, explain which results or constraints limit further gains.
+Pursue improvements across submissions. If tuning stalls, challenge the architecture while there is time to evaluate an alternative. Revisit the settings after each architectural change and compare the results with your best qualifying design. If you finish early, explain why the strongest remaining idea is unlikely to help within the time left.
