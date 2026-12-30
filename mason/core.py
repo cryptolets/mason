@@ -89,13 +89,13 @@ def prepare_workspace(trial_dir: Path, task: Task, access: Access) -> None:
     (trial_dir / "outputs").mkdir()
 
     kernel = kernel_path(task.kernel)
-    for path in access.read_write:
+    existing_paths = access.sources.keys() if task.implementation == "existing" else set()
+    for path in access.read_write | existing_paths:
         dest = workspace / path
         dest.parent.mkdir(parents=True, exist_ok=True)
-        if path == kernel / "kernel.yaml":
-            original = inputs_dir(trial_dir) / TRIMMED_DIR.name / path.relative_to("tessera")
-            shutil.copyfile(original, dest)
-        elif path == kernel / "impl" / f"{task.kernel}_impl.h":
+        if path == kernel / "kernel.yaml" or path in existing_paths:
+            shutil.copyfile(access.sources[path], dest)
+        elif path == task.main_header:
             starter = new_kernel(trial_dir, task.kernel)
             shutil.copyfile(starter / "impl" / path.name, dest)
         else:

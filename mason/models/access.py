@@ -34,8 +34,9 @@ class Access:
     The files that the agent can read and edit in one trial.
     """
     read_only: dict[Path, Path]  # path under /ro -> host file
-    read_write: set[Path]  # paths under /work
+    read_write: set[Path]  # required paths under /work
     header_dirs: set[Path] = field(default_factory=set)
+    sources: dict[Path, Path] = field(default_factory=dict)  # original files for write grants
 
     def can_write(self, path: Path) -> bool:
         return path in self.read_write or (
@@ -97,6 +98,7 @@ def resolve_access(root: Path, kernel_name: str, file_access: FileAccess) -> Acc
     read_only = {}
     read_write = set()
     header_dirs = set()
+    sources = {}
     for policy in policies:
         for grant in policy.read_only:
             read_only.update(expand_grant(root, grant, kernel))
@@ -105,16 +107,17 @@ def resolve_access(root: Path, kernel_name: str, file_access: FileAccess) -> Acc
                 read_write.add(Path(SWEEP_FILE))
             else:
                 paths = expand_grant(root, grant, kernel)
+                sources.update(paths)
                 if grant.endswith("/impl/*.h"):
                     header_dirs.update(path.parent for path in paths)
                 else:
                     read_write.update(paths)
 
-    # The agent chooses its own helpers. Only the main header is required.
+    # A wildcard requires the main header even if only helpers match.
     for folder in header_dirs:
         read_write.add(folder / f"{folder.parent.name}_impl.h")
 
-    access = Access({}, read_write, header_dirs)
+    access = Access({}, read_write, header_dirs, sources)
     access.check_writes(kernel)
     access.read_only.update({path: source for path, source in read_only.items() if not access.can_write(path)})
     return access

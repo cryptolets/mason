@@ -44,11 +44,17 @@ The other fields are settings for Mason.
 ## HLS implementations
 
 Start with `/work/tessera/kernels/<level>/<kernel>/impl/<kernel>_impl.h`.
-The header from `tessera new` shows an example interface. Adapt the template parameters and `run()` ports to your task.
+With `implementation: existing`, you get a private copy of the writable headers.
+If you can edit `/work/sweep.yaml`, supply valid initial settings first. Otherwise, Mason supplies the fixed settings.
+If your role can submit, measure the original design with `mason submit` before you edit the code.
+
+For a new implementation, the default `template` gives you an example interface from `tessera new`.
+Adapt the template parameters and `run()` ports to your task.
 See `/ro/tessera/docs/writing-kernels.md` for the header format.
 
 If you have submission permission, use `mason new l0_helper` to create a child kernel.
-You can add helper headers directly under `impl/` in the parent and each new child.
+With a write grant for `{kernel}/impl/*.h`, you can add or remove helper headers. Keep the main header.
+Each new child also accepts helper headers under `impl/`.
 Include the child header in the parent. The target's tests cover the complete design.
 Existing children are read-only. To try a different implementation, create a new child with a different name.
 
