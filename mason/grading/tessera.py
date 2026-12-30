@@ -99,6 +99,15 @@ def analyze(kernel: str, tessera_dir: Path, *options: str) -> list[dict]:
     return json.loads(result.stdout)
 
 
+def kernel_limits(task: Task) -> dict[str, range]:
+    limits = {}
+    if (ii := task.fixed_params.get("ii")) is not None:
+        limits["achieved_ii"] = range(1, ii + 1)
+    if task.max_latency_cycles is not None:
+        limits["cycles"] = range(task.max_latency_cycles + 1)
+    return limits
+
+
 def group_winners(task: Task, tessera_dir: Path, *options: str) -> list[str]:
     """
     Tessera selects one winner per kernel_key group that has a qualifying design.
@@ -108,9 +117,8 @@ def group_winners(task: Task, tessera_dir: Path, *options: str) -> list[str]:
         rule += ["--tie", task.tie]
     if len(task.target) > 1:
         rule += ["--then", task.target[1]]
-    if (limit := task.fixed_params.get("ii")) is not None:
-        intervals = ",".join(str(i) for i in range(1, limit + 1))
-        rule += ["--where", f"achieved_ii={intervals}"]
+    for metric, values in kernel_limits(task).items():
+        rule += ["--where", f"{metric}={','.join(map(str, values))}"]
 
     rows = analyze(task.kernel, tessera_dir, *rule, *options)
     return [row["design"] for row in rows]
@@ -146,7 +154,6 @@ def read_score(task: Task, tessera_copy: Path, results_dir: Path, record: dict) 
         return Score(status="error")
 
     winners = group_winners(task, tessera_copy)
-    limit = task.fixed_params.get("ii")
     score = Score(
         status="ok" if winners else "failed",
         designs={row.pop("design"): row for row in rows},
@@ -164,11 +171,19 @@ def read_score(task: Task, tessera_copy: Path, results_dir: Path, record: dict) 
             "Submit one operation. Keep architecture choices in design_key only. "
             "If kernel.yaml is read-only, sweep one combination of kernel_key values."
         )
-    elif limit is not None and all(row.get("achieved_ii") not in range(1, limit + 1) for row in rows):
-        score.warnings.append(
-            f"No design met the kernel II limit of {limit}. "
-            "Each achieved_ii was missing or exceeded the limit."
-        )
+    else:
+        missed = {metric for metric, values in kernel_limits(task).items()
+                  if all(row.get(metric) not in values for row in rows)}
+        if "achieved_ii" in missed:
+            score.warnings.append(
+                f"No design met the kernel II limit of {task.fixed_params['ii']}. "
+                "Each achieved_ii was missing or exceeded the limit."
+            )
+        if "cycles" in missed:
+            score.warnings.append(
+                f"No design met the kernel latency limit of {task.max_latency_cycles} cycles. "
+                "Each cycle count was missing or exceeded the limit."
+            )
     return score
 
 

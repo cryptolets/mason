@@ -103,6 +103,9 @@ The same format covers design space exploration and HLS implementation. Only the
 
 Mason minimizes the first target metric. The second metric breaks ties. The `deadline` is in whole minutes.
 
+To limit kernel latency, set `max_latency_cycles: 16` alongside `target` in the task.
+Mason ranks only designs that report 0 through 16 cycles and checks the same limit during final verification.
+
 `file_access` selects the files that the agent can see and edit:
 
 ```yaml

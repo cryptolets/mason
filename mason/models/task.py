@@ -45,6 +45,7 @@ class Task(Strict):
     target: Annotated[list[Metric], Field(min_length=1, max_length=2)]  # minimize first, then break ties
     # For example 3%: designs this close on the first metric are equal
     tie: Optional[Annotated[str, Field(pattern=r"^\d+(\.\d+)?%$")]] = None
+    max_latency_cycles: Optional[Annotated[StrictInt, Field(ge=0)]] = None
     deadline: Annotated[StrictInt, Field(gt=0)]  # minutes for each trial
     metrics_only: bool = False  # feedback has no reports
     fixed_params: dict[str, Union[Scalar, list[str]]] = {}
