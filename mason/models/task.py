@@ -48,6 +48,7 @@ class Task(Strict):
     # For example 3%: designs this close on the first metric are equal
     tie: Optional[Annotated[str, Field(pattern=r"^\d+(\.\d+)?%$")]] = None
     max_latency_cycles: Optional[Annotated[StrictInt, Field(ge=0)]] = None
+    max_area: Optional[Annotated[float, Field(strict=True, ge=0, allow_inf_nan=False)]] = None
     deadline: Annotated[StrictInt, Field(gt=0)]  # minutes for each trial
     metrics_only: bool = False  # feedback has no reports
     fixed_params: dict[str, Union[Scalar, list[str]]] = {}

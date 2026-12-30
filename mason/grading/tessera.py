@@ -99,13 +99,9 @@ def analyze(kernel: str, tessera_dir: Path, *options: str) -> list[dict]:
     return json.loads(result.stdout)
 
 
-def kernel_limits(task: Task) -> dict[str, range]:
-    limits = {}
-    if (ii := task.fixed_params.get("ii")) is not None:
-        limits["achieved_ii"] = range(1, ii + 1)
-    if task.max_latency_cycles is not None:
-        limits["cycles"] = range(task.max_latency_cycles + 1)
-    return limits
+def kernel_limits(task: Task) -> dict[str, float]:
+    limits = {"ii": task.fixed_params.get("ii"), "cycles": task.max_latency_cycles, "area": task.max_area}
+    return {name: value for name, value in limits.items() if value is not None}
 
 
 def group_winners(task: Task, tessera_dir: Path, *options: str) -> list[str]:
@@ -117,10 +113,31 @@ def group_winners(task: Task, tessera_dir: Path, *options: str) -> list[str]:
         rule += ["--tie", task.tie]
     if len(task.target) > 1:
         rule += ["--then", task.target[1]]
-    for metric, values in kernel_limits(task).items():
-        rule += ["--where", f"{metric}={','.join(map(str, values))}"]
 
-    rows = analyze(task.kernel, tessera_dir, *rule, *options)
+    limits = kernel_limits(task)
+    flags = []
+    for name, value in limits.items():
+        flags += [f"--max-{name}", str(value)]
+
+    try:
+        rows = analyze(task.kernel, tessera_dir, *rule, *flags, *options)
+    except subprocess.CalledProcessError as error:
+        unsupported = any(f"No such option: --max-{name}" in error.stderr for name in limits)
+        if task.max_area is not None or not unsupported:
+            raise
+
+        # Saved runs can contain an older Tessera that only supports exact matches.
+        rows = analyze(task.kernel, tessera_dir, *options)
+        for name, limit in limits.items():
+            column = "achieved_ii" if name == "ii" else "cycles"
+            minimum = 1 if name == "ii" else 0
+            observed = (row.get(column) for row in rows)
+            values = {v for v in observed if v is not None and minimum <= v <= limit}
+            if not values:
+                return []
+            rule += ["--where", f"{column}={','.join(map(str, sorted(values)))}"]
+        rows = analyze(task.kernel, tessera_dir, *rule, *options)
+
     return [row["design"] for row in rows]
 
 
@@ -171,19 +188,9 @@ def read_score(task: Task, tessera_copy: Path, results_dir: Path, record: dict) 
             "Submit one operation. Keep architecture choices in design_key only. "
             "If kernel.yaml is read-only, sweep one combination of kernel_key values."
         )
-    else:
-        missed = {metric for metric, values in kernel_limits(task).items()
-                  if all(row.get(metric) not in values for row in rows)}
-        if "achieved_ii" in missed:
-            score.warnings.append(
-                f"No design met the kernel II limit of {task.fixed_params['ii']}. "
-                "Each achieved_ii was missing or exceeded the limit."
-            )
-        if "cycles" in missed:
-            score.warnings.append(
-                f"No design met the kernel latency limit of {task.max_latency_cycles} cycles. "
-                "Each cycle count was missing or exceeded the limit."
-            )
+    elif limits := kernel_limits(task):
+        settings = ", ".join(f"{name} <= {value}" for name, value in limits.items())
+        score.warnings.append(f"No correct design qualified with these limits: {settings}.")
     return score
 
 

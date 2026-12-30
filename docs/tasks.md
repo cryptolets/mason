@@ -26,7 +26,17 @@ TODO
 
 Mason minimizes the first target metric. The second metric breaks ties. The `deadline` is in whole minutes.
 
-To limit kernel latency, set `max_latency_cycles: 16` alongside `target` in the task. Mason ranks only designs that report 0 through 16 cycles and checks the same limit during final verification.
+You can also limit which designs qualify. This example minimizes latency for designs that accept a new input every cycle, take at most 16 cycles and fit within 60,000 µm².
+
+```yaml
+target: [latency, area]
+fixed_params:
+  ii: 1
+max_latency_cycles: 16
+max_area: 60000
+```
+
+Each limit is optional. Tessera checks the achieved II, the top-level cycle count and the area in µm². It uses synthesis area when available and HLS estimates otherwise. A design must report a value at or below each limit. Mason checks the limits again during final verification.
 
 ## Combine file policies and task grants
 
