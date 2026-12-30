@@ -1,0 +1,260 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2360" height="924" viewBox="0 0 2360 924" role="img" aria-labelledby="title description">
+  <title id="title">Mason — design search and trial verification</title>
+  <desc id="description">Mason runs independent trials for each agent and workflow. An agent edits HLS code, a sweep or both in a sandbox. The host checks each submission and scores accepted designs in a fresh copy of Tessera. The agent can revise the files after a rejection or a score. At the end of the trial, Mason selects the best valid design across submissions. It rebuilds the winner through power analysis with a new test seed. Mason records each trial for analysis.</desc>
+  <defs>
+    <style>
+      text { font-family: "Liberation Sans", Arial, sans-serif; text-anchor: middle; fill: #10100e; }
+      .stage { font-family: "Liberation Serif", "Times New Roman", serif; font-size:32px; font-weight:700; }
+      .tool { font-size:25px; fill:#3c3932; }
+      .item { font-size:23px; fill:#2b2823; }
+      .head { font-size:26px; font-weight:700; }
+      .data { font-size:23px; font-weight:700; }
+      .code, .tag { font-family: "Liberation Mono", monospace; font-size:22px; }
+      .tag { font-weight:700; letter-spacing:2px; }
+      .ink { fill:none; stroke:#000; stroke-width:2.5; stroke-linejoin:round; stroke-linecap:round; }
+      .arrow, .detail, .line, .edge { stroke:black; fill:none; stroke-width:1.85; }
+      .arrow { stroke-width:2.35; marker-end:url(#mainTip); }
+      .detail { marker-end:url(#tip); }
+      .edge { stroke-width:1.4; }
+      .panel { stroke:black; stroke-width:1.65; }
+      .icon { stroke:black; stroke-width:2; stroke-linejoin:round; }
+    </style>
+    <marker id="tip" markerWidth="14" markerHeight="12" refX="13" refY="6" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0L14 6 0 12 3 6Z"/>
+    </marker>
+    <marker id="mainTip" markerWidth="17" markerHeight="14" refX="16" refY="7" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0L17 7 0 14 4 7Z"/>
+    </marker>
+    <rect id="tile" x="-56" y="-56" width="112" height="112" rx="9" class="icon" fill="#F6B4A6"/>
+  </defs>
+  <rect width="2360" height="924" fill="#ffffff"/>
+  <g id="areas">
+    <rect x="591" y="24" width="312" height="742" rx="5" fill="#EEF8F7" class="zone"/>
+    <rect x="925" y="24" width="1407" height="742" rx="5" fill="#FDF0ED" class="zone"/>
+    <path class="edge" d="M591 346V29Q591 24 596 24H898Q903 24 903 29V346M903 484V761Q903 766 898 766H638M612 766H596Q591 766 591 761V484"/>
+    <path class="edge" d="M925 346V29Q925 24 930 24H2327Q2332 24 2332 29V761Q2332 766 2327 766H2193M2167 766H1633M1607 766H1073M1047 766H930Q925 766 925 761V484"/>
+    <text class="tag" x="297" y="73">MASON · RUN SETUP</text>
+    <path class="edge" d="M30 65H149M445 65H564"/>
+    <text class="tag" x="747" y="73">AGENT SANDBOX</text>
+    <path class="edge" d="M608 65H635M859 65H886"/>
+    <text class="tag" x="1628" y="73">HOST GRADER</text>
+    <path class="edge" d="M946 65H1529M1727 65H2310"/>
+  </g>
+  <g id="run-inputs">
+    <rect x="31" y="103" width="256" height="100" rx="5" fill="#FBDAD3" class="panel"/>
+    <text class="head" x="159" y="144">Task file</text>
+    <text class="code" x="159" y="180">tasks/*.yaml</text>
+    <rect x="31" y="229" width="256" height="100" rx="5" fill="#fff" class="panel"/>
+    <text class="head" x="159" y="270">Kernel + target</text>
+    <text class="item" x="159" y="306">File access</text>
+    <path class="detail" d="M159 203V226"/>
+    <path class="detail" d="M159 329V353"/>
+    <rect x="314" y="103" width="242" height="100" rx="5" fill="#FBDAD3" class="panel"/>
+    <text class="head" x="435" y="144">Agents</text>
+    <text class="item" x="435" y="180">Model · effort</text>
+    <rect x="314" y="229" width="242" height="100" rx="5" fill="#FBDAD3" class="panel"/>
+    <text class="head" x="435" y="270">Workflows</text>
+    <text class="item" x="435" y="306">Serial or parallel</text>
+    <path class="detail" d="M556 153H570V340H435V353"/>
+    <path class="line" d="M556 279H570"/>
+  </g>
+  <g id="sandbox-inputs">
+    <rect x="612" y="103" width="270" height="100" rx="5" fill="#ACDAD5" class="panel"/>
+    <text class="head" x="747" y="144">File policies</text>
+    <text class="item" x="747" y="180">Approved paths</text>
+    <rect x="612" y="229" width="270" height="100" rx="5" fill="#fff" class="panel"/>
+    <text class="head" x="747" y="270">Read-only inputs</text>
+    <text class="code" x="747" y="306">/ro</text>
+    <path class="detail" d="M747 203V226"/>
+    <path class="detail" d="M747 329V353"/>
+  </g>
+  <g id="host-inputs">
+    <rect x="945" y="103" width="230" height="100" rx="5" fill="#FCEFCF" class="panel"/>
+    <text class="head" x="1060" y="144">Task settings</text>
+    <text class="item" x="1060" y="180">Fixed values</text>
+    <rect x="945" y="229" width="230" height="100" rx="5" fill="#fff" class="panel"/>
+    <text class="head" x="1060" y="270">Sweep limits</text>
+    <text class="item" x="1060" y="306">Parameters · flags</text>
+    <path class="detail" d="M1060 203V226"/>
+    <path class="detail" d="M1060 329V353"/>
+    <rect x="1198" y="103" width="284" height="100" rx="5" fill="#FBDAD3" class="panel"/>
+    <text class="head" x="1340" y="144">mason trim</text>
+    <text class="item" x="1340" y="180">Source + tests</text>
+    <rect x="1198" y="229" width="284" height="100" rx="5" fill="#fff" class="panel"/>
+    <text class="head" x="1340" y="270">Fresh copy</text>
+    <text class="item" x="1340" y="306">Per submission</text>
+    <path class="detail" d="M1340 203V226"/>
+    <path class="detail" d="M1340 329V353"/>
+  </g>
+  <g id="analysis">
+    <rect x="1498" y="103" width="804" height="100" rx="5" fill="#BFCDE4" class="panel"/>
+    <text class="head" x="1900" y="144">mason analyze</text>
+    <text class="item" x="1900" y="180">Compare agents · workflows · trials · submissions</text>
+    <rect x="1498" y="229" width="392" height="100" rx="5" fill="#DFE6F2" class="panel"/>
+    <text class="head" x="1694" y="270">Submission scores</text>
+    <text class="code" x="1694" y="306">submission.json</text>
+    <rect x="1910" y="229" width="392" height="100" rx="5" fill="#DFE6F2" class="panel"/>
+    <text class="head" x="2106" y="270">Trial results</text>
+    <text class="code" x="2106" y="306">results.jsonl</text>
+    <path class="detail" d="M1620 354V332"/>
+    <path class="detail" d="M1694 229V206"/>
+    <path class="detail" d="M2180 354V332"/>
+    <path class="detail" d="M2106 229V206"/>
+  </g>
+  <g id="main-flow">
+    <path class="arrow" d="M225 414H369"/>
+    <text class="code" x="297" y="391">mason run</text>
+    <path class="arrow" d="M501 414H681"/>
+    <text class="data" x="591" y="391">Start trial</text>
+    <path class="arrow" d="M813 414H994"/>
+    <text class="code" x="903.5" y="391">mason submit</text>
+    <text class="code" x="903.5" y="452">code or sweep</text>
+    <path class="arrow" d="M1126 414H1274"/>
+    <text class="data" x="1200" y="391">Accepted</text>
+    <path class="arrow" d="M1406 414H1554"/>
+    <text class="data" x="1480" y="391">Metrics</text>
+    <path class="arrow" d="M1686 414H1834"/>
+    <text class="data" x="1760" y="391">Search ends</text>
+    <path class="arrow" d="M1966 414H2114"/>
+    <text class="data" x="2040" y="391">Best design</text>
+  </g>
+  <g id="task" transform="translate(159 414)">
+    <use xlink:href="#tile"/>
+      <g class="ink">
+        <rect x="-24" y="-29" width="48" height="60" rx="4" fill="white"/>
+        <rect x="-12" y="-33" width="24" height="10" rx="2" fill="#F9DF9F"/>
+        <path d="M-15-9l4 4 6-8M0-9H14M-15 4l4 4 6-8M0 4H14M-15 17l4 4 6-8M0 17H14"/>
+      </g>
+    <text class="stage" y="102">Task</text>
+    <text class="tool" y="136">HLS or DSE</text>
+  </g>
+  <g id="queue" transform="translate(435 414)">
+    <use xlink:href="#tile"/>
+      <g class="ink">
+        <path d="M-21 0H-6V-25H13M-6 0H13M-6 0V25H13"/>
+        <circle cx="-27" cy="0" r="7" fill="white"/>
+        <rect x="13" y="-33" width="19" height="16" rx="3" fill="#ACDAD5"/>
+        <rect x="13" y="-8" width="19" height="16" rx="3" fill="white"/>
+        <rect x="13" y="17" width="19" height="16" rx="3" fill="#F9DF9F"/>
+      </g>
+    <text class="stage" y="102">Trial runner</text>
+    <text class="tool" y="136">Parallel trials</text>
+  </g>
+  <g id="agent" transform="translate(747 414)">
+    <rect x="-56" y="-56" width="112" height="112" rx="9" class="icon" fill="#ACDAD5"/>
+      <g class="ink">
+        <rect x="-33" y="-26" width="66" height="52" rx="5" fill="white"/>
+        <path d="M-33-12H33M-24-19h1M-16-19h1M-8-19h1M-18-2l10 9-10 9M0 16H15" stroke-width="3"/>
+      </g>
+    <text class="stage" y="102">Agent</text>
+    <text class="tool" y="136">One role per session</text>
+  </g>
+  <g id="stage-submission" transform="translate(1060 414)">
+    <circle r="56" class="icon" fill="#F9DF9F"/>
+      <g class="ink">
+        <path d="M-29-22H-9L-2-15H29V27H-29Z" fill="white"/>
+        <path d="M-20-5H20M-29 5H-11L-6 12H6L11 5H29V27H-29Z" fill="#FCEFCF"/>
+        <path d="M8-34V-14M0-22L8-14L16-22" stroke-width="3.5"/>
+      </g>
+    <text class="stage" y="102">Check submission</text>
+    <text class="tool" y="136">Limits + time left</text>
+  </g>
+  <g id="tessera" transform="translate(1340 414)">
+    <use xlink:href="#tile"/>
+      <g class="ink">
+        <path d="M-16-32V32M0-32V32M16-32V32M-32-16H32M-32 0H32M-32 16H32"/>
+        <rect x="-24" y="-24" width="48" height="48" rx="5" fill="white"/>
+        <path d="M-13-13H1V13H-13ZM7-13H14V-2H7ZM7 4H14V13H7Z" fill="#F9DF9F" stroke-width="2"/>
+      </g>
+    <text class="stage" y="102">Tessera</text>
+    <text class="tool" y="136">Build in batches</text>
+  </g>
+  <g id="score" transform="translate(1620 414)">
+    <circle r="56" class="icon" fill="#BFCDE4"/>
+      <g class="ink">
+        <rect x="-29" y="3" width="13" height="21" fill="white"/>
+        <rect x="-6.5" y="-11" width="13" height="35" fill="#F6B4A6"/>
+        <rect x="16" y="-26" width="13" height="50" fill="white"/>
+        <path d="M-34 24H34M-27-14l5 5 12-15" stroke-width="3"/>
+      </g>
+    <text class="stage" y="102">Score</text>
+    <text class="tool" y="136">Per submission</text>
+  </g>
+  <g id="winner" transform="translate(1900 414)">
+    <rect x="-56" y="-56" width="112" height="112" rx="9" class="icon" fill="#BFCDE4"/>
+      <g class="ink">
+        <path d="M-20-20H-33Q-32 3-15 3M20-20H33Q32 3 15 3M0 14V24"/>
+        <path d="M-21-29H21Q21 12 0 14Q-21 12-21-29Z" fill="#F6B4A6"/>
+        <path d="M-14 31L-10 24H10L14 31Z" fill="white"/>
+        <path d="M0-20l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z" fill="white" stroke-width="1.6"/>
+      </g>
+    <text class="stage" y="102">Select winner</text>
+    <text class="tool" y="136">All submissions</text>
+  </g>
+  <g id="verify" transform="translate(2180 414)">
+
+    <rect x="-56" y="-56" width="112" height="112" rx="9" class="icon" fill="#E77D73"/>
+    <g class="ink">
+      <path d="M0-34Q12-25 28-23V-4Q28 20 0 34Q-28 20-28-4V-23Q-12-25 0-34Z" fill="white"/>
+      <path d="M-15-2L-4 9L16-11" stroke-width="5"/>
+    </g>
+    <text class="stage" y="102">Verify winner</text>
+    <text class="tool" y="136">New test seed</text>
+  </g>
+  <g id="trial-setup">
+    <path class="detail" d="M159 564V599"/>
+    <path class="detail" d="M435 564V599"/>
+    <rect x="31" y="602" width="256" height="100" rx="5" fill="#fff" class="panel"/>
+    <text class="head" x="159" y="643">Input snapshot</text>
+    <text class="item" x="159" y="679">Task + sources</text>
+    <rect x="314" y="602" width="242" height="100" rx="5" fill="#fff" class="panel"/>
+    <text class="head" x="435" y="643">Trial budget</text>
+    <text class="item" x="435" y="679">Time · threads</text>
+    <rect x="31" y="793" width="532" height="100" rx="5" fill="#FBDAD3" class="panel"/>
+    <text class="head" x="297" y="834">Independent trials</text>
+    <text class="item" x="297" y="870">Agents × workflows × trials per pair</text>
+    <path class="line" d="M159 702V748H435V702"/>
+    <path class="detail" d="M297 748V790"/>
+  </g>
+  <g id="trial-files">
+    <path class="detail" d="M771 564V590"/>
+    <rect x="655" y="594" width="226" height="68" rx="5" fill="#ACDAD5" class="panel"/>
+    <text class="code" x="768" y="636">/work</text>
+    <rect x="655" y="675" width="226" height="68" rx="5" fill="#fff" class="panel"/>
+    <text class="code" x="768" y="717">/tmp</text>
+  </g>
+  <g id="submission-details">
+    <rect x="945" y="602" width="230" height="100" rx="5" fill="#FCEFCF" class="panel"/>
+    <text class="head" x="1060" y="643">Rejected</text>
+    <text class="item" x="1060" y="679">No build</text>
+    <path class="detail" d="M1060 564V599"/>
+    <rect x="1198" y="602" width="284" height="100" rx="5" fill="#fff" class="panel"/>
+    <text class="head" x="1340" y="643">Search seed</text>
+    <text class="item" x="1340" y="679">Same across trials</text>
+    <path class="detail" d="M1340 602V565"/>
+    <rect x="1499" y="602" width="242" height="100" rx="5" fill="#DFE6F2" class="panel"/>
+    <text class="head" x="1620" y="643">Feedback</text>
+    <text class="item" x="1620" y="679">Status + metrics</text>
+    <path class="detail" d="M1620 564V599"/>
+  </g>
+  <g id="winner-details">
+    <rect x="1765" y="602" width="270" height="100" rx="5" fill="#fff" class="panel"/>
+    <text class="head" x="1900" y="643">Ranking</text>
+    <text class="item" x="1900" y="679">Target · tie-breaker</text>
+    <path class="detail" d="M1900 602V565"/>
+    <rect x="2058" y="602" width="244" height="100" rx="5" fill="#F3BEB9" class="panel"/>
+    <text class="head" x="2180" y="643">Final build</text>
+    <text class="item" x="2180" y="679">GLS + power</text>
+    <path class="detail" d="M2180 564V599"/>
+    <rect x="1748" y="793" width="584" height="100" rx="5" fill="#DFE6F2" class="panel"/>
+    <text class="head" x="2040" y="834">Trial summary</text>
+    <text class="item" x="2040" y="870">Outcome · time · tokens · final metrics</text>
+    <path class="detail" d="M2180 702V790"/>
+  </g>
+  <g id="revision-loop">
+    <path class="arrow" d="M1620 702V804Q1620 826 1598 826H647Q625 826 625 804V596Q625 578 643 578H704Q718 578 718 563"/>
+    <path class="line" d="M1060 702V826"/>
+    <circle cx="1060" cy="826" r="5"/>
+    <text class="head" x="1122" y="880">Revise the files · Submit again before the deadline</text>
+  </g>
+</svg>

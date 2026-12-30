@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1440" height="1296" viewBox="0 0 1440 1296" role="img" aria-labelledby="title description">
+  <title id="title">Mason workflows — Simple, One Explorer and Parallel Explorers</title>
+  <desc id="description">The planner sends a plan to the implementer or to the explorers. Each explorer proposes a design. In the parallel workflow, all three explorers finish before the implementer starts. Only the implementer can submit designs. The reviewer sends feedback to the implementer for another attempt or ends the workflow.</desc>
+  <defs>
+    <style>
+      text { text-anchor:middle; fill:#10100E; font-family:"Liberation Sans", Arial, sans-serif; font-size:25px; }
+      .role { font-family:"Liberation Serif", "Times New Roman", serif; font-size:32px; font-weight:bold; }
+      .parallel .role { font-size:28px; }
+      .heading, .command { font-family:"Liberation Mono", monospace; }
+      .heading { font-size:24px; font-weight:bold; letter-spacing:2px; }
+      .command { fill:#3C3932; }
+      .edge, .arrow, .branch, .feedback { fill:none; stroke:#000; stroke-width:1.4; }
+      .arrow, .branch { stroke-width:2.35; }
+      .arrow, .feedback { marker-end:url(#tip); }
+      .feedback { stroke-width:1.9; stroke-dasharray:9 6; }
+      .icon { stroke:#000; stroke-width:2; }
+      .ink { stroke:#000; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; fill:none; }
+    </style>
+    <marker id="tip" markerWidth="17" markerHeight="14" refX="16" refY="7" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0L17 7 0 14 4 7Z"/>
+    </marker>
+
+    <g id="planner">
+      <rect class="icon" x="-56" y="-56" width="112" height="112" rx="9" fill="#F6B4A6"/>
+      <g class="ink">
+        <rect x="-28" y="-29" width="49" height="61" rx="4" fill="white"/>
+        <rect x="-16" y="-34" width="25" height="11" rx="2" fill="#F9DF9F"/>
+        <path d="M-17-10H9M-17 1H0M-17 12H-8"/>
+        <path d="M-2 24L1 13 27-13 35-5 9 21Z" fill="#ACDAD5"/>
+        <path d="M1 13L9 21M21-7L29 1"/>
+      </g>
+      <text class="role" y="95">Planner</text>
+    </g>
+
+    <g id="compass">
+      <circle class="icon" r="56" fill="#ACDAD5"/>
+      <g class="ink">
+        <circle r="36" fill="white"/>
+        <path d="M0-36V-29M0 29V36M-36 0H-29M29 0H36"/>
+      </g>
+    </g>
+    <g id="needle" class="ink">
+      <path d="M0-29L10 0H-10Z" fill="#E77D73"/>
+      <path d="M0 29L10 0H-10Z" fill="#BFCDE4"/>
+      <circle r="4" fill="white"/>
+    </g>
+
+    <g id="implementer">
+      <rect class="icon" x="-56" y="-56" width="112" height="112" rx="9" fill="#ACDAD5"/>
+      <g class="ink">
+        <rect x="-35" y="-27" width="70" height="54" rx="5" fill="white"/>
+        <path d="M-35-12H35M-26-19.5h1M-18-19.5h1M-10-19.5h1"/>
+        <path d="M-19-2L-8 7-19 16M0 16H16" stroke-width="3.5"/>
+      </g>
+      <text class="role" y="95">Implementer</text>
+      <text class="command" y="130">mason submit</text>
+    </g>
+
+    <g id="reviewer">
+      <circle class="icon" r="56" fill="#F9DF9F"/>
+      <g class="ink">
+        <path d="M9 17L17 9 34 26Q38 30 34 34Q30 38 26 34Z" fill="#F6B4A6"/>
+        <circle cx="-7" cy="-7" r="27" fill="white"/>
+        <path d="M-21-7L-11 3 7-16" stroke-width="4"/>
+      </g>
+      <text class="role" y="95">Reviewer</text>
+    </g>
+
+    <g id="build-review">
+      <use xlink:href="#implementer"/>
+      <path class="arrow" d="M68 0H232"/>
+      <use xlink:href="#reviewer" x="300"/>
+      <path class="feedback" d="M300-68V-90Q300-106 284-106H204M96-106H16Q0-106 0-90V-68"/>
+      <text x="150" y="-98">Revise</text>
+      <path class="arrow" d="M368 0H509"/>
+      <rect class="icon" x="521" y="-28" width="158" height="56" rx="28" fill="#E77D73"/>
+      <text class="role" x="600" y="11">Finish</text>
+    </g>
+  </defs>
+
+  <rect width="1440" height="1296" fill="#FFFFFF"/>
+
+  <g id="plan_build_review" transform="translate(0 202)">
+    <text class="heading" x="720" y="-164">SIMPLE</text>
+    <path class="edge" d="M40-172H646M794-172H1400"/>
+    <use xlink:href="#planner" x="120"/>
+    <path class="arrow" d="M188 0H652"/>
+    <use xlink:href="#build-review" x="720"/>
+  </g>
+
+  <g id="plan_one_explorer" transform="translate(0 568)">
+    <text class="heading" x="720" y="-164">ONE EXPLORER</text>
+    <path class="edge" d="M40-172H598M842-172H1400"/>
+    <use xlink:href="#planner" x="120"/>
+    <path class="arrow" d="M188 0H352"/>
+    <g transform="translate(420 0)">
+      <use xlink:href="#compass"/>
+      <use xlink:href="#needle" transform="rotate(40)"/>
+      <text class="role" y="95">Explorer</text>
+    </g>
+    <path class="arrow" d="M488 0H652"/>
+    <use xlink:href="#build-review" x="720"/>
+  </g>
+
+  <g id="plan_explore_build_review" transform="translate(0 1016)">
+    <text class="heading" x="720" y="-246">PARALLEL EXPLORERS</text>
+    <path class="edge" d="M40-254H548M892-254H1400"/>
+    <use xlink:href="#planner" x="120"/>
+    <path class="branch" d="M188 0H268"/>
+    <path class="arrow" d="M268 0V-152Q268-168 284-168H361"/>
+    <path class="arrow" d="M268 0H361"/>
+    <path class="arrow" d="M268 0V152Q268 168 284 168H361"/>
+    <g class="parallel" transform="translate(420 0)">
+      <use xlink:href="#compass" transform="translate(0 -168) scale(.84)"/>
+      <use xlink:href="#needle" transform="translate(0 -168) scale(.84) rotate(-43)"/>
+      <text class="role" y="-86">Explorer 1</text>
+      <use xlink:href="#compass" transform="scale(.84)"/>
+      <use xlink:href="#needle" transform="scale(.84) rotate(16)"/>
+      <text class="role" y="82">Explorer 2</text>
+      <use xlink:href="#compass" transform="translate(0 168) scale(.84)"/>
+      <use xlink:href="#needle" transform="translate(0 168) scale(.84) rotate(62)"/>
+      <text class="role" y="250">Explorer 3</text>
+    </g>
+    <path class="branch" d="M479-168H556Q572-168 572-152V152Q572 168 556 168H479"/>
+    <path class="arrow" d="M479 0H652"/>
+    <use xlink:href="#build-review" x="720"/>
+  </g>
+</svg>

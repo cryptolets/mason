@@ -1,3 +1,3 @@
 """
-Mason: An Agentic Framework for Cryptographic Hardware Design.
+Mason: An Agentic Framework for Hardware Design.
 """
